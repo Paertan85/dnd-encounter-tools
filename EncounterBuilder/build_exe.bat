@@ -19,11 +19,9 @@ if not exist "%VENV%\Scripts\python.exe" (
 echo Installing / updating PyInstaller, pywebview, python-pptx and openpyxl...
 "%VENV%\Scripts\python.exe" -m pip install --disable-pip-version-check -q --upgrade pyinstaller pywebview python-pptx openpyxl
 if errorlevel 1 goto fail
-echo Building "Encounter Builder.exe" (takes a minute or two)...
+echo Building "Encounter Builder.exe" and "Combat Tracker.exe" (takes a few minutes)...
+rem The same program twice, each with its own icon (icons\): started as "Combat Tracker.exe" it is the Combat Tracker
 "%VENV%\Scripts\python.exe" -m PyInstaller --noconfirm --clean --log-level WARN --distpath "%TOOLS%" --workpath "%EB%\_work\pyinstaller" "%EB%\EncounterBuilder.spec"
-if errorlevel 1 goto fail
-rem The same program under another name: started as "Combat Tracker.exe" it is the Combat Tracker
-copy /y "%TOOLS%\Encounter Builder.exe" "%TOOLS%\Combat Tracker.exe" >nul
 if errorlevel 1 goto fail
 echo.
 echo Done: "%TOOLS%\Encounter Builder.exe" and "%TOOLS%\Combat Tracker.exe"

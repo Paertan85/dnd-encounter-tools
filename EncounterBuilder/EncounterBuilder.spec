@@ -1,4 +1,4 @@
-# PyInstaller spec for "Encounter Builder.exe" (one file, no console). Build it with build_exe.bat (in this folder); the exe lands one level up.
+# PyInstaller spec for "Encounter Builder.exe" and "Combat Tracker.exe" (one file each, no console, icons in icons/). Build it with build_exe.bat (in this folder); the exe lands one level up.
 # Only code goes into the exe. encounter-builder.html, monsters.json, party.json and template/ stay normal files
 # next to it, so they can be edited (and the paid-book stat blocks are never packed into the exe).
 import os
@@ -23,14 +23,17 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    name='Encounter Builder',
-    console=False,
-    upx=False,
-    runtime_tmpdir=None,
-)
+# Two exes from the same program, each with its own icon: started as "Combat Tracker.exe" it is the Combat Tracker
+for name, icon in (('Encounter Builder', 'EncounterBuilder.ico'), ('Combat Tracker', 'CombatTracker.ico')):
+    EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        [],
+        name=name,
+        icon=os.path.join(here, 'icons', icon),
+        console=False,
+        upx=False,
+        runtime_tmpdir=None,
+    )
