@@ -64,6 +64,8 @@ button:hover { border-color: var(--accent); }
 label.chk { display: flex; gap: 4px; align-items: center; color: var(--muted); white-space: nowrap; }
 .cr-range { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .cr-range select { padding: 5px 4px; }
+/* Light, A− A+ and Classic Mode sit on the far right of the header */
+.hright { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 
 main { flex: 1; display: grid; grid-template-columns: minmax(280px, 380px) 1fr; min-height: 0; }
 #listWrap { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
@@ -153,7 +155,6 @@ main.enc-open { grid-template-columns: minmax(260px, 340px) 1fr 340px; }
 #encXp td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
 #encXp tr.on td { font-weight: 700; }
 .enc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.enc-actions .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .hint { font-size: 14px; color: var(--muted); margin: 0; }
 #encBuild { font-size: 14px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); }
 #encBuild.bad { border-color: #c00; }
@@ -166,7 +167,6 @@ main.enc-open { grid-template-columns: minmax(260px, 340px) 1fr 340px; }
 .bn { float: right; font-family: system-ui, sans-serif; font-variant: normal; font-size: 14px; font-weight: 700; color: var(--accent); margin: 4px 2px 0 8px; }
 #list .ladd { padding: 0 6px; font-size: 14px; margin-right: 6px; line-height: 1.4; }
 #list .ladd.has { background: var(--accent); color: #fff; border-color: var(--accent); }
-#encBtn.has { background: var(--accent); color: #fff; border-color: var(--accent); }
 @media (max-width: 1100px) { main.enc-open { grid-template-columns: minmax(240px, 300px) 1fr 300px; } }
 
 /* --- battle view: every statblock of one battle in the main area, with HP boxes --- */
@@ -177,7 +177,8 @@ main.fight #detail { padding: 0 10px 40px; }
 /* the bar stays at the top while scrolling, so "Show library" is always in reach */
 .bbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); }
 body.nohead > header { display: none; }
-#bvList.off, #bvHead.off { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* Library, Menu and Encounter in the battle bar are filled while that part is shown */
+.bbar button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 /* up to 4 statblocks side by side (4 fit on a 1920px screen with the library and encounter panel hidden) */
 .cards.battle { gap: 12px; }
 .cards.battle .xpv { display: none; }   /* CR and XP are for planning, not needed at the table */
@@ -291,9 +292,9 @@ dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: 
   <span class="cr-range">CR <select id="crMin"></select>–<select id="crMax"></select></span>
   <select id="type"><option value="">All types</option></select>
   <select id="size"><option value="">All sizes</option></select>
-  <select id="source"><option value="">All sources</option></select>
-  <select id="habitat"><option value="">All habitats</option></select>
   <select id="align"><option value="">All alignments</option></select>
+  <select id="habitat"><option value="">All habitats</option></select>
+  <select id="source"><option value="">All sources</option></select>
   <select id="sort">
     <option value="name">Sort: name</option>
     <option value="cr">Sort: CR</option>
@@ -301,13 +302,18 @@ dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: 
     <option value="ac">Sort: AC</option>
     <option value="habitat">Sort: habitat</option>
   </select>
+  <select id="sortDir" title="Sort direction">
+    <option value="asc">Low → high</option>
+    <option value="desc">High → low</option>
+  </select>
   <button id="reset" title="Clear filters">Reset</button>
   <button id="reload" title="Load a different monsters.json">Load file…</button>
-  <button id="encBtn" title="Show the encounter you are building">⚔ Encounter</button>
   <button id="trackerBtn" title="Open the Combat Tracker (initiative, HP, conditions) in its own window">📋 Tracker</button>
-  <button id="easyBtn" title="Switch to the original statblock layout">Classic Mode</button>
-  <button id="themeBtn"></button>
-  <span id="sizeCtl" hidden><button id="szDown" title="Smaller text">A−</button><button id="szUp" title="Bigger text">A+</button></span>
+  <span class="hright">
+    <button id="themeBtn"></button>
+    <span id="sizeCtl" hidden><button id="szDown" title="Smaller text">A−</button><button id="szUp" title="Bigger text">A+</button></span>
+    <button id="easyBtn" title="Switch to the original statblock layout">Classic Mode</button>
+  </span>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
 
@@ -335,10 +341,10 @@ dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: 
     <ul id="encList"></ul>
     <div id="encXp"></div>
     <div class="enc-actions">
-      <button id="encShow" class="primary" title="Show every statblock of this battle in the main view">▶ Run battle</button>
-      <button id="encBuildBtn" class="primary" hidden title="Make the PowerPoint deck and the combat tracker in a folder you choose">📄 Build files…</button>
+      <button id="encShow" title="Show every statblock of this battle in the main view">▶ Run battle</button>
+      <button id="encBuildBtn" hidden title="Make the PowerPoint deck and the combat tracker in a folder you choose">📄 Build files…</button>
       <button id="encTrackerBtn" hidden title="Make only the combat tracker (Excel) in a folder you choose">📊 Tracker only…</button>
-      <button id="encExport" class="primary" title="Save the encounter as a .json file (to open again later, or in the Combat Tracker)">Export JSON…</button>
+      <button id="encExport" title="Save the encounter as a .json file (to open again later, or in the Combat Tracker)">Export JSON…</button>
       <button id="encImport" title="Open an exported encounter .json">Open…</button>
       <button id="encClearB" title="Remove all monsters from this battle">Clear battle</button>
       <button id="encNew" title="Start over">New</button>
@@ -485,18 +491,27 @@ function apply() {
     (!hb || (x.habs.length ? x.habs.includes(hb) : hb === "(none)")) &&
     terms.every(t => (full ? x.full : x.hay).includes(t))
   );
-  const sort = $("sort").value;
+  const sort = $("sort").value, dir = $("sortDir").value === "desc" ? -1 : 1;
+  sortDirLabels();
   const byName = (a,b) => a.m.name.localeCompare(b.m.name);
-  const cmp = {
-    name: byName,
-    cr: (a,b) => (a.crNum - b.crNum) || byName(a,b),
-    hp: (a,b) => (b.hpNum - a.hpNum) || byName(a,b),
-    ac: (a,b) => (b.acNum - a.acNum) || byName(a,b),
-    habitat: (a,b) => (a.habs[0]||"zzzz").localeCompare(b.habs[0]||"zzzz") || a.habs.join().localeCompare(b.habs.join()) || (a.crNum - b.crNum) || byName(a,b),
+  // each key sorts low to high; dir flips it, ties stay A–Z by name
+  const key = {
+    name: () => 0,
+    cr: (a,b) => a.crNum - b.crNum,
+    hp: (a,b) => a.hpNum - b.hpNum,
+    ac: (a,b) => a.acNum - b.acNum,
+    habitat: (a,b) => (a.habs[0]||"zzzz").localeCompare(b.habs[0]||"zzzz") || a.habs.join().localeCompare(b.habs.join()) || (a.crNum - b.crNum),
   }[sort];
-  filtered.sort(cmp);
+  filtered.sort((a,b) => dir * key(a,b) || (sort === "name" ? dir : 1) * byName(a,b));
   renderList();
   saveHash();
+}
+
+// "A → Z" for name and habitat, "Low → high" for numbers
+function sortDirLabels() {
+  const az = ["name", "habitat"].includes($("sort").value), o = $("sortDir").options;
+  o[0].textContent = az ? "A → Z" : "Low → high";
+  o[1].textContent = az ? "Z → A" : "High → low";
 }
 
 function renderList() {
@@ -678,9 +693,8 @@ function togglePin(key) {
   updateListPins(); renderDetail(selKey, true); saveHash();
 }
 
-let battleView = false, listHidden = false;   // battle view: all statblocks of the current battle in the main area
-let headHidden = false;   // battle view can also hide the top menu (search and filters)
-try { listHidden = localStorage.getItem("monsterBrowser.hideList") === "1"; headHidden = localStorage.getItem("monsterBrowser.hideHead") === "1"; } catch {}
+let battleView = false, listHidden = true;   // battle view: all statblocks of the current battle in the main area; the library starts hidden
+let headHidden = true;   // battle view also hides the top menu (search and filters) until ☰ Menu brings it back
 
 function renderDetail(key, keepScroll) {
   const d = $("detail");
@@ -726,10 +740,10 @@ function renderBattle(keepScroll) {
       ${nGone ? `<button id="bvDefeated" title="Bring back the statblocks hidden with ✕">↺ Show defeated (${nGone})</button>` : ""}
       <button id="bvCond" title="What every condition does: Grappled, Prone, Restrained… (C)">📖 Conditions</button>
       <button id="bvAct" title="Rules for Grapple, Help, Cover, Concentration, Spellcasting, Falling, DCs… (R)">📜 Quick rules</button>
-      <button id="bvList" class="${listHidden ? "off" : ""}" title="${listHidden ? "Bring back the monster library (L)" : "Hide the monster library to give the statblocks the whole width (L)"}">${listHidden ? "📚 Show library" : "Hide library"}</button>
-      <button id="bvEnc" title="Show or hide the encounter panel">⚔ Encounter</button>
       <button id="bvTrk" title="Open the Combat Tracker (initiative, HP, conditions) in its own window">📋 Tracker</button>
-      <button id="bvHead" class="${headHidden ? "off" : ""}" title="${headHidden ? "Bring back the top menu (M)" : "Hide the top menu with search and filters (M)"}">${headHidden ? "☰ Show menu" : "Hide menu"}</button>
+      <button id="bvList" class="${listHidden ? "" : "on"}" title="Show or hide the monster library (L)">📚 Library</button>
+      <button id="bvHead" class="${headHidden ? "" : "on"}" title="Show or hide the top menu with search and filters (M)">☰ Menu</button>
+      <button id="bvEnc" class="${$("enc").hidden ? "" : "on"}" title="Show or hide the encounter panel">⚔ Encounter</button>
       <button id="bvExit" title="Back to browsing (Esc)">✕ Close battle</button>
     </div>
     ${b.notes ? `<div class="dmnote bnote"><b>Notes:</b> ${esc(b.notes)}</div>` : ""}
@@ -758,16 +772,17 @@ function openTracker() {
 }
 function toggleLibrary() {
   listHidden = !listHidden;
-  try { localStorage.setItem("monsterBrowser.hideList", listHidden ? "1" : ""); } catch {}
   renderDetail(selKey, true);
 }
 function toggleHead() {
   headHidden = !headHidden;
-  try { localStorage.setItem("monsterBrowser.hideHead", headHidden ? "1" : ""); } catch {}
   renderDetail(selKey, true);
 }
+// Run battle hides the library, the top menu and the encounter panel; Close battle brings them back
 function setBattleView(on) {
   battleView = on;
+  listHidden = headHidden = on;
+  showEnc(!on, false);
   renderDetail(selKey);
   saveHash();
 }
@@ -792,6 +807,7 @@ function wireCards(d) {
 
 function select(key, scroll) {
   selKey = key;
+  if (battleView) showEnc(true, false);   // picking a monster in the library ends the battle view
   battleView = false;
   document.querySelectorAll("#list li.sel").forEach(li => li.classList.remove("sel"));
   const li = document.querySelector(`#list li[data-key="${CSS.escape(key)}"]`);
@@ -810,12 +826,13 @@ function saveHash() {
   if ($("crMin").value !== "0") p.set("crMin", $("crMin").value);
   if ($("crMax").value !== "30") p.set("crMax", $("crMax").value);
   if ($("sort").value !== "name") p.set("sort", $("sort").value);
+  if ($("sortDir").value !== "asc") p.set("sortDir", $("sortDir").value);
   if ($("fulltext").checked) p.set("full", "1");
   history.replaceState(null, "", "#" + p.toString());
 }
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  for (const id of ["q","type","size","source","habitat","align","crMin","crMax","sort"]) if (p.has(id)) $(id).value = p.get(id);
+  for (const id of ["q","type","size","source","habitat","align","crMin","crMax","sort","sortDir"]) if (p.has(id)) $(id).value = p.get(id);
   $("fulltext").checked = p.get("full") === "1";
   if (p.has("pin")) pinned = p.get("pin").split(",").filter(Boolean);
   battleView = p.get("bv") === "1";
@@ -827,10 +844,10 @@ function readHash() {
 // --- events
 let tmr;
 $("q").addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(apply, 80); });
-for (const id of ["fulltext","crMin","crMax","type","size","source","habitat","align","sort"]) $(id).addEventListener("change", () => { apply(); if (selKey) renderDetail(selKey); });
+for (const id of ["fulltext","crMin","crMax","type","size","source","habitat","align","sort","sortDir"]) $(id).addEventListener("change", () => { apply(); if (selKey) renderDetail(selKey); });
 $("reset").onclick = () => {
   $("q").value = ""; $("type").value = ""; $("size").value = ""; $("source").value = ""; $("habitat").value = ""; $("align").value = "";
-  $("crMin").value = "0"; $("crMax").value = "30"; $("sort").value = "name"; $("fulltext").checked = false;
+  $("crMin").value = "0"; $("crMax").value = "30"; $("sort").value = "name"; $("sortDir").value = "asc"; $("fulltext").checked = false;
   apply();
 };
 $("list").addEventListener("click", e => { if (e.target.closest("a.ddb")) return;
@@ -1106,15 +1123,13 @@ function rateXp(xp, [low, mod, high]) {
   if (xp <= high * 1.1) return "High";
   return "ABOVE High";
 }
-function showEnc(on) {
-  $("enc").hidden = !on; $("main").classList.toggle("enc-open", on);
-  try { localStorage.setItem(ENC_KEY + ".open", on ? "1" : ""); } catch {}
+function showEnc(on, remember = true) {   // remember: false when the battle view hides/shows it, so the next start isn't affected
+  $("enc").hidden = !on; $("main").classList.toggle("enc-open", on); const be = $("bvEnc"); if (be) be.classList.toggle("on", on);
+  if (remember) try { localStorage.setItem(ENC_KEY + ".open", on ? "1" : ""); } catch {}
 }
 function renderEnc(full) {
   const b = curB();
   const total = enc.battles.reduce((a, bt) => a + bt.monsters.reduce((s, m) => s + m.count, 0), 0);
-  $("encBtn").textContent = total ? `⚔ Encounter (${total})` : "⚔ Encounter";
-  $("encBtn").classList.toggle("has", total > 0);
   if (full !== false) {
     $("encSession").value = enc.session || "";
     $("encPlayers").value = (enc.players || []).join(", ");
@@ -1201,7 +1216,6 @@ function encImport(text) {
   if (!enc.battles.length) enc.battles.push(newBattle(1));
   showEnc(true); encChanged();
 }
-$("encBtn").onclick = () => showEnc($("enc").hidden);
 $("trackerBtn").onclick = openTracker;
 $("encClose").onclick = () => showEnc(false);
 $("encSession").oninput = e => { enc.session = e.target.value; encSave(); };

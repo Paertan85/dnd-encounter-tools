@@ -195,7 +195,7 @@ body.easy #pop { font-size: 18px; max-width: 600px; } body.easy #pop h4 { font-s
   <span class="sp"></span>
   <button id="szDown" title="Smaller text (Ctrl+minus)" aria-label="Smaller text">A−</button><span id="sizeTxt"></span><button id="szUp" title="Bigger text (Ctrl+plus)" aria-label="Bigger text">A+</button>
   <span class="sep"></span>
-  <button id="easyBtn" aria-pressed="false"><i class="i">&#xE8D2;</i>Classic mode</button>
+  <button id="easyBtn" aria-pressed="false"><i class="i">&#xE8D2;</i>Compact mode</button>
   <button id="themeBtn"></button>
 </div>
 <div id="wrap"><table id="sheet"></table></div>
@@ -882,7 +882,7 @@ function applyView() {
   $("sizeTxt").textContent = fs + "px";
   $("easyBtn").classList.toggle("on", !view.easy);
   $("easyBtn").setAttribute("aria-pressed", String(!view.easy));
-  $("easyBtn").title = view.easy ? "Show the plain spreadsheet look" : "Back to Easy Read: bigger, more spaced text";
+  $("easyBtn").title = view.easy ? "Smaller, tighter text: more rows fit on screen" : "Back to Easy Read: bigger, more spaced text";
   try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch {}
 }
 function size(d) {
