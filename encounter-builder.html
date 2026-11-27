@@ -837,7 +837,7 @@ $("list").addEventListener("click", e => { if (e.target.closest("a.ddb")) return
   const ad = e.target.closest(".ladd"); if (ad) { e.stopPropagation(); encAdd(ad.closest("li").dataset.key, e.shiftKey ? 5 : 1); return; } const li = e.target.closest("li"); if (li) select(li.dataset.key); });
 // true while the user is typing in a field, so shortcuts don't steal "/" or the arrow keys
 const typing = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
-// --- conditions window: what each condition does (2024 Player's Handbook / SRD 5.2)
+// --- conditions window: what each condition does (SRD 5.2 Rules Glossary, CC BY 4.0)
 const CONDITIONS = [
   ["Blinded", "🙈", "Can't see.", [
     "<b>Can't see:</b> automatically fails any ability check that needs sight.",
@@ -910,8 +910,8 @@ const COND_ORDER = ["Grappled", "Prone", "Poisoned", "Frightened", "Invisible",
   "Restrained", "Incapacitated", "Stunned", "Paralyzed", "Unconscious",
   "Blinded", "Deafened", "Charmed", "Petrified", "Exhaustion"];
 CONDITIONS.sort((a, b) => COND_ORDER.indexOf(a[0]) - COND_ORDER.indexOf(b[0]));
-// --- quick rules window: common rules the table looks up mid-fight (2024 Player's Handbook / SRD 5.2,
-// plus two optional rules from Tasha's and Xanathar's, marked as such)
+// --- quick rules window: common rules the table looks up mid-fight. SRD 5.2 only (CC BY 4.0), so the
+// page can be public; the one house rule (Same Initiative) is marked as such
 const ACTIONS = [   // 3 rows of 5; scrolling is fine here (unlike the statblocks)
   ["Grapple", "🤼", "Unarmed Strike option; replaces one attack.", [
     "<b>Target:</b> no more than one size larger than you, within reach. You need a free hand.",
@@ -974,9 +974,7 @@ const ACTIONS = [   // 3 rows of 5; scrolling is fine here (unlike the statblock
   ["Falling", "🪂", "Damage from a fall.", [
     "<b>Damage:</b> 1d6 Bludgeoning per 10 ft, max 20d6. Prone unless no damage.",
     "<b>Into water:</b> Reaction, DC 15 Athletics or Acrobatics check: half damage.",
-    "<b>Flyers:</b> fall if Prone or at Speed 0, unless they can hover.",
-    "<b>Onto a creature</b> (Tasha's): DC 15 Dex save, or the damage is split and it falls Prone (not if 2+ sizes larger).",
-    "<b>Long falls</b> (Xanathar's): 500 ft at once, then 500 ft per round."]],
+    "<b>Flyers:</b> fall if Incapacitated, Prone or Fly Speed 0, unless they can hover."]],
   ["Climbing", "🧗", "Also covers swimming.", [
     "<b>Cost:</b> every foot costs 1 extra foot (2 extra in Difficult Terrain).",
     "<b>Climb or Swim Speed:</b> no extra cost.",
@@ -988,11 +986,11 @@ const ACTIONS = [   // 3 rows of 5; scrolling is fine here (unlike the statblock
     "<b>Stable:</b> no death saves; Unconscious at 0 HP. 1 HP after 1d4 hours. Damage restarts the saves.",
     "<b>Death saves:</b> DC 10 each turn. 3 successes stable, 3 failures dead. 1 = two failures, 20 = 1 HP.",
     "<b>Hit at 0 HP:</b> 1 failure, 2 on a Crit. Damage ≥ HP max kills outright."]],
-  ["DCs & improvised damage", "🎯", "For checks and hazards the rules don't cover.", [
+  ["DCs & improvised weapons", "🎯", "For checks the rules don't cover, and a chair to the head.", [
     "<b>DC:</b> Very easy 5, Easy 10, Medium 15, Hard 20, Very hard 25, Nearly impossible 30.",
-    "<b>1d10:</b> hot coals, falling bookcase, poison needle. <b>2d10:</b> lightning strike, stumbling into a fire pit.",
-    "<b>4d10:</b> rubble in a collapsing tunnel, vat of acid. <b>10d10:</b> crushing walls, whirling blades, wading through lava.",
-    "<b>18d10:</b> submerged in lava, crashing flying fortress. <b>24d10:</b> vortex of fire, jaws of a moon-sized monster."]],
+    "<b>Improvised weapon:</b> 1d4 damage of a fitting type, no Proficiency Bonus. Thrown: range 20/60 ft.",
+    "<b>Like a real weapon</b> (a table leg is a Club): the DM can let it use that weapon's rules.",
+    "<b>Wrong use:</b> a Ranged weapon in melee, or throwing a Melee weapon without Thrown, counts as improvised."]],
 ];
 // both windows: built the first time they open; Advantage and Disadvantage get a colour and an arrow (▲ ▼)
 function refCards(list) {
