@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat Tracker</title>
+<script>
+// same theme setting as the Encounter Builder, so both windows are light or dark together
+(function () {
+  var saved = null, mq = matchMedia("(prefers-color-scheme: dark)");
+  try { saved = localStorage.getItem("monsterBrowser.theme"); } catch (e) {}
+  function apply() { document.documentElement.dataset.theme = saved === "dark" || saved === "light" ? saved : (mq.matches ? "dark" : "light"); }
+  apply();
+  mq.addEventListener("change", apply);
+  window.setTheme = function (t) { saved = t; try { localStorage.setItem("monsterBrowser.theme", t); } catch (e) {} apply(); };
+  addEventListener("storage", function (e) { if (e.key === "monsterBrowser.theme") { saved = e.newValue; apply(); if (window.themeLabel) themeLabel(); } });
+})();
+</script>
+<style>
+/* Colours and column widths are taken from template/CombatTracker.xlsx, so it looks like the spreadsheet */
+:root {
+  --bg: #ffffff; --ink: #000000; --muted: #5f5f5f; --chrome: #f3f3f3; --chrome-line: #d4d4d4; --grid: #e1e1e1;
+  --cell-side: #b7b7b7; --cell-row: #666666; --hover: #fff6d6; --sel: #217346; --accent: #8a1c1c;
+  --party: #00ff00; --party-ink: #000; --enemy: #ff9900; --enemy-ink: #000; --grey: #d9d9d9;
+  --dmg: #fffbfa; --dmg-line: #d38171; --heal: #fbfeff; --heal-line: #8fb4d8;
+  --hp-down: #666666; --hp-down-ink: #ffe3e3; --hp-low: #ff0000; --hp-low-ink: #000; --hp-hurt: #ffe599;
+  --hp-full: #93c47d; --hp-over: #9fe2e8; --chip: #fde7c4; --chip-line: #d9a24a;
+}
+:root[data-theme="dark"] {
+  --bg: #1e1e1e; --ink: #ececec; --muted: #a8a8a8; --chrome: #2a2a2a; --chrome-line: #444; --grid: #3a3a3a;
+  --cell-side: #4a4a4a; --cell-row: #6a6a6a; --hover: #3a3424; --sel: #4fc27c; --accent: #e0806e;
+  --party: #1a7a25; --party-ink: #fff; --enemy: #b35f00; --enemy-ink: #fff; --grey: #383838;
+  --dmg: #2b2323; --dmg-line: #7a4339; --heal: #212833; --heal-line: #3f5d80;
+  --hp-down: #111; --hp-down-ink: #ff5a5a; --hp-low: #b3261e; --hp-low-ink: #fff; --hp-hurt: #735a00;
+  --hp-full: #2f6b2f; --hp-over: #1d6c75; --chip: #4a3818; --chip-line: #9a7330;
+}
+:root { color-scheme: light; } :root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+button, input { font: inherit; color: inherit; }
+
+/* --- command bar (Windows style: icon + short label, related commands grouped, view settings on the right) --- */
+#bar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 4px 8px; background: var(--chrome); border-bottom: 1px solid var(--chrome-line); }
+#bar button { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: pointer; }
+#bar button:hover { background: var(--grid); }
+#bar button:active { opacity: .8; }
+#bar button.on { background: var(--grid); border-color: var(--chrome-line); }
+#bar button.has { font-weight: 700; }
+#bar button.has::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+#bar .sep { width: 1px; height: 20px; background: var(--chrome-line); margin: 0 6px; }
+#bar .sp { flex: 1; }
+#sizeTxt { min-width: 3.2em; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Windows' own icon font (Windows 11, or Windows 10's older one) */
+.i { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-size: 16px; line-height: 1; font-weight: 400; }
+
+/* --- the sheet --- */
+#wrap { flex: 1; overflow: auto; min-height: 0; background: var(--bg); }
+table { border-collapse: collapse; table-layout: fixed; width: max-content;
+  --fs: 13px; --u: .525em; font-size: var(--fs); font-family: "Atkinson Hyperlegible", Verdana, Tahoma, Arial, sans-serif; }
+td, th { padding: 0; border: 1px solid var(--grid); height: 1.6em; white-space: nowrap; overflow: hidden; vertical-align: middle; }
+thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); font-weight: 700; text-align: left; height: 3.2em;
+  white-space: normal; padding: 0 3px; vertical-align: top; line-height: 1.2; border-bottom: 1px solid var(--cell-row); }
+thead th.dmgh { background: var(--dmg); text-align: center; } thead th.healh { background: var(--heal); text-align: center; }
+thead th.greyh { background: var(--grey); }
+tbody td { border-left-color: var(--cell-side); border-right-color: var(--cell-side); border-top-color: var(--cell-row); border-bottom-color: var(--cell-row); }
+td input:not([type=checkbox]) { width: 100%; height: 100%; border: 0; background: transparent; padding: 0 3px; outline: 0; text-overflow: ellipsis; }
+td.r, td.r input { text-align: right; }
+td.c, td.c input { text-align: center; }
+td.b, td.b input { font-weight: 700; }
+td.ro { padding: 0 3px; }
+td.grey { background: var(--grey); }
+td.d { background: var(--dmg); border-color: var(--dmg-line); }
+td.d input, td.h input { padding: 0 1px; text-overflow: clip; }
+td.h { background: var(--heal); border-color: var(--heal-line); }
+td.bad input { color: #d00; text-decoration: underline wavy; }
+td:focus-within { box-shadow: inset 0 0 0 2px var(--sel); }
+/* the first columns stay put while scrolling right (like Freeze panes at D2) */
+.fz { position: sticky; z-index: 1; background: var(--bg); }
+thead .fz { z-index: 4; }
+.fz0 { left: 0; } .fz1 { left: calc(3.4 * var(--u) + .35em); } .fz2 { left: calc(8.53 * var(--u) + .7em); } .fz3 { left: calc(13.66 * var(--u) + 1.05em); }
+th.gut { background: var(--chrome); color: var(--muted); font-weight: 400; text-align: center; cursor: pointer; border-color: var(--chrome-line); }
+th.gut:hover { color: var(--ink); background: var(--grid); }
+tr.party td.nm { background: var(--party); color: var(--party-ink); }
+tr.enemy td.nm { background: var(--enemy); color: var(--enemy-ink); }
+/* no dropdown arrow: it only lists names that match what is already typed, so on a filled row it shows nothing.
+   The monster list still pops up while typing. */
+td.nm input::-webkit-calendar-picker-indicator { display: none !important; }
+tr.party td.nm input::placeholder,tr.enemy td.nm input::placeholder { color: inherit; opacity: .55; }
+/* CHP colours = the spreadsheet's conditional formatting */
+td.hp-blank { background: var(--grey); }
+td.hp-down { background: var(--hp-down); color: var(--hp-down-ink); }
+td.hp-low { background: var(--hp-low); color: var(--hp-low-ink); }
+td.hp-hurt { background: var(--hp-hurt); }
+td.hp-full { background: var(--hp-full); }
+td.hp-over { background: var(--hp-over); color: #000; }
+tr.down td:not(.chp):not(.gut) { opacity: .55; }
+tr.down td.nm input { text-decoration: line-through; }
+td.cond button { width: 100%; height: 100%; border: 0; background: transparent; text-align: left; padding: 0 3px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; outline: 0; }
+td.conc input { width: 1.1em; height: 1.1em; margin: 0; vertical-align: middle; cursor: pointer; }
+td.link a { color: #0563c1; padding: 0 3px; } :root[data-theme="dark"] td.link a { color: #7fb0ec; }
+tr.empty td { color: var(--muted); padding: 12px 8px; white-space: normal; border: 0; }
+
+/* --- Easy Read (the default): bigger, more spaced text; the row under the mouse lights up --- */
+:root:not([data-theme="dark"]) body.easy { --bg: #fbfaf6; }
+table { font-variant-numeric: tabular-nums; }
+body.easy table { --fs: 19px; --u: .64em; font-family: Verdana, Tahoma, Arial, sans-serif; letter-spacing: .05em; word-spacing: .16em; }
+body.easy td, body.easy th { height: 2.05em; }
+body.easy thead th { height: auto; padding: 4px 4px; white-space: nowrap; font-size: .9em; }
+body.easy tbody tr:hover td:not(.nm):not(.chp):not(.d):not(.h):not(.grey) { background: var(--hover); }
+body.easy tbody tr:hover th.gut { color: var(--ink); }
+body.easy td.chp, body.easy td.roll input, body.easy td.ac input { font-weight: 700; }
+body.easy td.chp { font-size: 1.12em; }
+body.easy td.cond { white-space: normal; }
+body.easy td.cond button { white-space: normal; line-height: 1.4; padding: 2px 3px; }
+.chip { display: inline-block; padding: 0 .35em; margin: 1px 2px 1px 0; border-radius: 5px; background: var(--chip); border: 1px solid var(--chip-line); font-size: .85em; font-weight: 700; line-height: 1.35; }
+.chip.dead { background: var(--hp-down); color: #fff; border-color: var(--hp-down); }
+
+/* --- sheet tabs at the bottom, like Excel --- */
+#tabs { display: flex; gap: 2px; align-items: stretch; padding: 0 8px; background: var(--chrome); border-top: 1px solid var(--chrome-line); overflow-x: auto; }
+#tabs button { border: 0; border-bottom: 3px solid transparent; background: transparent; padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+#tabs button.on { background: var(--bg); border-bottom-color: var(--sel); font-weight: 700; color: var(--sel); }
+#tabs button:hover:not(.on) { background: var(--grid); }
+#tabs .x { padding: 6px 10px; color: var(--muted); }
+#tabs button.drag { opacity: .45; }
+#tabs button.before { box-shadow: inset 3px 0 0 var(--sel); } #tabs button.after { box-shadow: inset -3px 0 0 var(--sel); }
+#tabs .hint { margin-left: auto; align-self: center; color: var(--muted); font-size: 12px; white-space: nowrap; padding-left: 16px; }
+
+/* --- small popups (conditions, row menu, import) and messages --- */
+#pop { position: fixed; z-index: 20; background: var(--bg); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28); padding: 8px; max-width: 520px; font-size: 15px; }
+#pop[hidden] { display: none; }
+body.easy #pop { font-size: 18px; max-width: 600px; } body.easy #pop h4 { font-size: 19px; } body.easy #pop .muted { font-size: 15px; }
+#pop h4 { margin: 2px 4px 8px; font-size: 15px; }
+#pop .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+#pop button { background: var(--chrome); border: 1px solid var(--chrome-line); border-radius: 6px; padding: 5px 9px; cursor: pointer; text-align: left; }
+#pop button:hover { border-color: var(--accent); }
+#pop button.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+#pop .menu { display: flex; flex-direction: column; gap: 1px; min-width: 220px; }
+#pop .menu button { display: flex; align-items: center; gap: 10px; background: transparent; border-color: transparent; padding: 7px 10px; }
+#pop .menu button:hover:not(:disabled) { background: var(--grid); border-color: transparent; }
+#pop .menu button:disabled { opacity: .4; cursor: default; }
+#pop .menu .swl { padding: 2px 10px 0; color: var(--muted); font-size: .85em; }
+#pop .menu .sws { display: grid; grid-template-columns: repeat(6, 2em); gap: 8px; padding: 6px 10px 8px; }
+#pop .menu .sws button.sw { width: 2em; height: 2em; padding: 0; border-radius: 50%; border: 1px solid #0006; position: relative; justify-content: center; }
+#pop .menu .sws button.sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+#pop .menu .sws button.sw.used::after { content: ""; position: absolute; width: .5em; height: .5em; border-radius: 50%; background: currentColor; }
+#pop .menu hr { border: 0; border-top: 1px solid var(--chrome-line); margin: 4px 0; width: 100%; }
+#pop .pick { display: flex; flex-direction: column; gap: 1px; min-width: 280px; margin: 0 2px; }
+#pop .pick label { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+#pop .pick label:hover { background: var(--grid); }
+#pop .pick label.all { font-weight: 700; border-bottom: 1px solid var(--chrome-line); border-radius: 4px 4px 0 0; margin-bottom: 2px; }
+#pop .pick input { width: 1.15em; height: 1.15em; margin: 0; flex: none; cursor: pointer; accent-color: var(--sel); }
+#pop .pick .muted { margin: 0 0 0 auto; padding-left: 16px; }
+#pop .acts button:disabled { opacity: .45; cursor: default; }
+#pop .row { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+#pop .row input { flex: 1; border: 1px solid var(--chrome-line); border-radius: 6px; padding: 4px 8px; background: var(--bg); }
+#pop .muted { color: var(--muted); font-size: 13px; margin: 6px 4px 0; }
+#pop .rule { color: var(--muted); margin: 0 4px 10px; max-width: 30em; line-height: 1.45; }
+#pop .ties { display: grid; gap: 6px 14px; align-items: center; margin: 0 4px; }
+#pop .ties.ask { grid-template-columns: 1fr auto; }
+#pop .ties.res { grid-template-columns: auto 1fr auto; }
+#pop .ties .h { grid-column: 1 / -1; font-weight: 700; margin-top: 6px; padding-bottom: 2px; border-bottom: 1px solid var(--chrome-line); }
+#pop .ties .n { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#pop .ties .why { color: var(--muted); font-variant-numeric: tabular-nums; }
+#pop .ties .why b { color: var(--ink); }
+#pop .ties input[aria-invalid="true"] { border-color: #c62828; box-shadow: 0 0 0 1px #c62828; }
+#pop .ties input { width: 4em; border: 1px solid var(--chrome-line); border-radius: 4px; padding: 3px 6px; background: var(--bg); text-align: center; }
+#pop .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+#pop .acts button.primary { background: var(--sel); border-color: var(--sel); color: #fff; font-weight: 700; padding: 5px 18px; }
+:root[data-theme="dark"] #pop .acts button.primary { color: #0c1f13; }
+#pop .danger { color: #c62828; }
+#toast { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 30; background: #222; color: #fff;
+  padding: 10px 18px; border-radius: 8px; font-size: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.35); max-width: 90vw;
+  display: flex; gap: 16px; align-items: center; }
+#toast button { background: transparent; color: #8cc8ff; border: 1px solid #8cc8ff; border-radius: 4px; padding: 3px 12px; cursor: pointer; font-weight: 700; }
+#toast[hidden] { display: none; }
+#toast b { color: #ffd54f; }
+</style>
+</head>
+<body class="easy">
+<div id="bar" role="toolbar" aria-label="Commands">
+  <button id="rollBtn" title="Roll initiative for enemies with an empty Roll: d20 + their bonus. Enemies of the same kind share one roll. Shift+click: one roll each."><i class="i">&#xE8B1;</i>Roll enemies</button>
+  <button id="sortBtn" title="Sort the rows by Roll, highest first (Ctrl+S). Same Roll: highest Dexterity first; same Dexterity: you roll a d20 each and type the results"><i class="i">&#xE8CB;</i>Sort</button>
+  <span class="sep"></span>
+  <button id="addEnemy" title="Add an enemy row. Type a monster name and AC, DC, HP and notes fill in."><i class="i">&#xE710;</i>Add enemy</button>
+  <button id="addAlly" title="Add a row for a player, companion or friendly NPC"><i class="i">&#xE710;</i>Add ally</button>
+  <span class="sep"></span>
+  <button id="importBtn" title="Open an encounter .json file (Export JSON… in the Encounter Builder) and make sheets from its battles. You can also drop the file on this window."><i class="i">&#xE8B5;</i>Import encounter</button>
+  <input type="file" id="encFile" accept=".json,application/json" hidden>
+  <button id="resetBtn" title="Clear rolls, damage, healing and conditions in this sheet. The rows stay."><i class="i">&#xE72C;</i>Reset sheet</button>
+  <button id="undoBtn" title="Undo (Ctrl+Z)"><i class="i">&#xE7A7;</i>Undo</button>
+  <span class="sp"></span>
+  <button id="szDown" title="Smaller text (Ctrl+minus)" aria-label="Smaller text">A−</button><span id="sizeTxt"></span><button id="szUp" title="Bigger text (Ctrl+plus)" aria-label="Bigger text">A+</button>
+  <span class="sep"></span>
+  <button id="easyBtn" aria-pressed="false"><i class="i">&#xE8D2;</i>Classic mode</button>
+  <button id="themeBtn"></button>
+</div>
+<div id="wrap"><table id="sheet"></table></div>
+<div id="tabs"></div>
+<div id="pop" hidden></div>
+<div id="toast" hidden></div>
+<datalist id="mlist"></datalist>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const KEY = "combatTracker.state", PARTY_KEY = "combatTracker.party", VIEW_KEY = "combatTracker.view";
+const ENC_KEY = "monsterBrowser.encounter", MON_CACHE = "monsterBrowser.data";   // the Encounter Builder's keys (old name kept so saved data survives)
+const CONDITIONS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible", "Paralyzed",
+  "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious", "Dead"];
+// enemy name colours, to match the miniature on the table (same model, different colour)
+const COLOURS = [["Orange", "#ff9900"], ["Red", "#e53935"], ["Blue", "#1e88e5"], ["Green", "#43a047"], ["Yellow", "#fdd835"], ["Purple", "#8e24aa"],
+  ["Pink", "#f48fb1"], ["Teal", "#00897b"], ["Brown", "#8d6e63"], ["Grey", "#9e9e9e"], ["White", "#ffffff"], ["Black", "#212121"]];
+function inkFor(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+  const L = .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+  return (L + .05) / .05 >= 1.05 / (L + .05) ? "#000" : "#fff";
+}
+const colourName = hex => (COLOURS.find(c => c[1] === hex) || [""])[0];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const newRow = (kind, o = {}) => ({ id: uid(), kind, roll: "", name: "", ac: "", dc: "", mhp: "", cond: [], conc: false,
+  dmg: [], heal: [], note2: "", ddb: "", mid: "", init: "", dex: "", ...o });
+const newSheet = (title, rows = []) => ({ id: uid(), title, rows });
+
+// ---------- state (saved in the browser storage, so it survives closing the window) ----------
+let state = load();
+function load() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s || !Array.isArray(s.sheets) || !s.sheets.length) s = { sheets: [newSheet("1 Strid")], cur: 0 };
+  s.sheets.forEach(sh => { sh.rows = (sh.rows || []).map(r => newRow(r.kind === "party" ? "party" : "enemy", r)); delete sh.turn; delete sh.round; });
+  s.cur = Math.min(Math.max(0, s.cur | 0), s.sheets.length - 1);
+  return s;
+}
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); }
+function saveNow() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+addEventListener("beforeunload", saveNow);
+const sheet = () => state.sheets[state.cur];
+const rowById = id => sheet().rows.find(r => r.id === id);
+
+// players remember their player name, AC and max HP between sheets and sessions
+let party = {}; try { party = JSON.parse(localStorage.getItem(PARTY_KEY)) || {}; } catch {}
+function remember(r) {
+  if (r.kind !== "party" || !r.name.trim()) return;
+  party[r.name.trim().toLowerCase()] = { note2: r.note2, ac: r.ac, mhp: r.mhp, dex: r.dex, color: r.color };
+  try { localStorage.setItem(PARTY_KEY, JSON.stringify(party)); } catch {}
+}
+const partyRow = name => newRow("party", { name, ...(party[String(name).trim().toLowerCase()] || {}) });
+
+// undo: a copy of the whole state before each change (last 100)
+const undoStack = [];
+function snap() { undoStack.push(JSON.stringify(state)); if (undoStack.length > 100) undoStack.shift(); }
+function undo() {
+  const s = undoStack.pop(); if (!s) { toast("Nothing to undo"); return; }
+  state = JSON.parse(s); save(); render(focusedCell());
+}
+
+// ---------- numbers: "12", "7+5", "=2*6" ----------
+function num(v) {
+  const s = String(v ?? "").replace(/\s/g, "").replace(/^=/, "").replace(/[−–]/g, "-");
+  if (!s) return null;
+  if (!/^[-+]?\d+(\.\d+)?([-+*]\d+(\.\d+)?)*$/.test(s)) return NaN;
+  let t = 0;
+  for (const m of s.matchAll(/([-+]?)(\d+(?:\.\d+)?(?:\*\d+(?:\.\d+)?)*)/g)) {
+    const x = m[2].split("*").reduce((a, b) => a * +b, 1);
+    t += m[1] === "-" ? -x : x;
+  }
+  return t;
+}
+const sum = a => a.reduce((t, v) => { const n = num(v); return Number.isFinite(n) ? t + n : t; }, 0);
+function calc(r) {
+  const net = sum(r.dmg) - sum(r.heal), mhp = num(r.mhp);
+  const chp = Number.isFinite(mhp) ? mhp - net : null;
+  let cls = "hp-blank";
+  if (chp !== null) cls = chp <= 0 ? "hp-down" : chp <= mhp / 2 ? "hp-low" : chp < mhp ? "hp-hurt" : chp === mhp ? "hp-full" : "hp-over";
+  return { net, chp, cls, down: r.kind === "enemy" && chp !== null && chp <= 0 };
+}
+function rankOf(r, rows) {
+  const v = num(r.roll); if (!Number.isFinite(v)) return "";
+  const k = unitKey(r), i = rows.indexOf(r);
+  return 1 + rows.filter((o, j) => { const w = num(o.roll); return Number.isFinite(w) && (w > v || (w === v && j < i && unitKey(o) !== k)); }).length;
+}
+const initBonus = r => {
+  const m = String(r.init || "").match(/[+−-]\s*\d+/) || String(r.note2).match(/init(?:iative)?\s*([+−-]\s*\d+)/i);
+  return m ? num((m[1] || m[0]).replace(/\s/g, "")) || 0 : 0;
+};
+
+// ---------- monsters.json (for names, AC/DC/HP and the D&D Beyond link) ----------
+let MON = null, byName = new Map();
+function appApi() {
+  if (!(window.chrome && window.chrome.webview)) return Promise.resolve(null);   // a normal browser, not the app
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.monsters) return Promise.resolve(window.pywebview.api);
+  return new Promise(res => { addEventListener("pywebviewready", () => res(window.pywebview.api), { once: true }); setTimeout(() => res(null), 5000); });
+}
+async function loadMonsters() {
+  if (MON) return MON;
+  let data = null;
+  const api = await appApi();   // in the desktop app Python hands over the library (it may live outside this folder)
+  if (api) try { const r = await api.monsters(); if (r && r.ok) data = JSON.parse(r.text); } catch {}
+  if (!data) try { const r = await fetch("EncounterBuilder/monsters.json", { cache: "no-cache" }); if (r.ok) data = await r.json(); } catch {}
+  if (!data) try { data = JSON.parse(localStorage.getItem(MON_CACHE)); } catch {}   // the Encounter Builder's copy
+  if (!data) return null;
+  MON = {};
+  for (const [k, v] of Object.entries(data)) if (v && typeof v === "object" && v.name) MON[k] = v;
+  byName = new Map();
+  for (const [k, m] of Object.entries(MON)) for (const n of [m.trackerName, m.name]) if (n && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), k);
+  $("mlist").innerHTML = [...new Set(Object.values(MON).map(m => m.trackerName || m.name))].sort((a, b) => a.localeCompare(b))
+    .map(n => `<option value="${esc(n)}">`).join("");
+  return MON;
+}
+// "Goblin Warrior 3" -> goblin-warrior
+function findMonster(name) {
+  const n = String(name || "").trim().toLowerCase();
+  return byName.get(n) || byName.get(n.replace(/\s+\d{1,2}$/, "")) || null;
+}
+function monsterFields(id) {
+  const m = MON[id], t = m.tracker || {};
+  return { ac: t.ac ?? String(m.ac || "").match(/\d+/)?.[0] ?? "", dc: t.dc ?? "", mhp: t.hp ?? parseInt(m.hp) ?? "",
+    note2: t.note || "", ddb: m.ddb || "", mid: id, init: m.init || "", dex: (String(m.abilities || "").match(/DEX\s+(\d+)/) || [])[1] || "" };
+}
+function enemyRows(e) {
+  const id = String(e.id), cnt = Math.max(1, Math.min(99, parseInt(e.count) || 1));
+  if (!MON[id]) return [newRow("enemy", { name: e.name || id, mid: id })];
+  const base = MON[id].trackerName || MON[id].name, f = monsterFields(id);
+  return Array.from({ length: cnt }, (_, i) => newRow("enemy", { ...f, name: cnt === 1 ? base : `${base} ${i + 1}` }));
+}
+
+// ---------- columns ----------
+// w = width in spreadsheet characters (same as the xlsx), k = field, t = kind of cell
+function columns() {
+  const rows = sheet().rows, used = f => Math.max(0, ...rows.map(r => { let i = r[f].length; while (i && !String(r[f][i - 1] ?? "").trim()) i--; return i; }));
+  const nd = used("dmg") + 1, nh = used("heal") + 1;   // always one empty column to type in
+  const group = (f, n, long, short, cls, hcls, tip) => Array.from({ length: n }, (_, i) => ({
+    k: f + i, f, i, h: i ? "" : n >= 3 ? long : short, tip, span: i ? 0 : n, w: i ? 3.38 : 4.4, t: "in", cls, hcls }));
+  return [
+    { k: "roll", tip: "Roll: initiative. Type what the dice show. Roll enemies fills the empty enemy rolls.", h: "Roll", w: 5.13, t: "in", cls: "r b roll fz fz1" },
+    { k: "rank", tip: "#: place in the initiative order (calculated). Monsters of one kind share a place.", h: "#", w: 5.13, t: "ro", cls: "c b grey fz fz2", hcls: "greyh" },
+    { k: "name", tip: "Name. Green: ally. Orange: enemy. Right-click a row to change its colour (an enemy's to match its miniature). Type a monster name and AC, DC, HP and notes fill in.", h: "Name", w: 21.5, t: "in", cls: "b nm fz fz3" },
+    { k: "ac", tip: "AC: Armor Class", h: "AC", w: 4, t: "in", cls: "r ac" },
+    { k: "dc", tip: "DC: save DC of the creature's spells and abilities", h: "DC", w: 4.25, t: "in", cls: "r" },
+    { k: "mhp", tip: "MHP: Max HP", h: "MHP", w: 5.13, t: "in", cls: "r" },
+    { k: "chp", tip: "CHP: Current HP (calculated): Max HP minus damage plus healing. Green: full. Yellow: hurt. Red: half or less. Dark grey: 0 or below. Blue: above max.", h: "CHP", w: 6.25, t: "ro", cls: "r chp", hcls: "greyh" },
+    { k: "cond", tip: "Conditions: click a cell to pick them. You can also type others, like Bless or Hex.", h: "Conditions", w: 15.75, t: "cond", cls: "cond" },
+    { k: "conc", tip: "Conc: concentrating. When it takes damage, the tracker shows the Constitution save DC.", h: "Conc", w: 4.63, t: "chk", cls: "c conc" },
+    ...group("dmg", nd, "Damage Values", "Dmg", "c d", "dmgh", "Damage Values: damage taken, one hit per cell (7+5 works). A new empty column appears as you fill them."),
+    ...group("heal", nh, "Heal Values", "Heal", "c h", "healh", "Heal Values: healing received, one per cell. A new empty column appears as you fill them."),
+    { k: "net", tip: "Net dmg: all damage minus all healing (calculated)", h: "Net dmg", w: 7.38, t: "ro", cls: "r grey", hcls: "greyh" },
+    { k: "note2", tip: "Notes: player name, initiative bonus, resistances and so on", h: "Notes", w: 20, t: "in", cls: "b" },
+    { k: "ddb", tip: "D&D Beyond: opens the monster's page", h: "D&D Beyond", w: 12, t: "link", cls: "link" },
+  ];
+}
+const getVal = (r, c) => c.f ? (r[c.f][c.i] ?? "") : r[c.k];
+function setVal(r, c, v) {
+  if (c.f) { r[c.f][c.i] = v; for (let j = 0; j < c.i; j++) r[c.f][j] ??= ""; } else r[c.k] = v;
+}
+const condHtml = r => r.cond.length
+  ? (document.body.classList.contains("easy") ? r.cond.map(c => `<span class="chip${c === "Dead" ? " dead" : ""}">${esc(c)}</span>`).join("") : esc(r.cond.join(", ")))
+  : "";
+
+// ---------- drawing ----------
+let COLS = [];
+function render(focus) {
+  const s = sheet(), rows = s.rows;
+  COLS = columns();
+  const colg = `<colgroup><col style="width:calc(3.4 * var(--u) + .35em)">${COLS.map(c => `<col style="width:calc(${c.w} * var(--u) + .35em)">`).join("")}</colgroup>`;
+  const head = `<thead><tr><th class="gut fz fz0" title="Row number. Click it, or right-click the row, for the miniature colour, copy, move and delete."></th>${COLS.filter(c => c.span !== 0).map(c =>
+    `<th class="${c.hcls || ""}${/fz/.test(c.cls) ? " fz " + c.cls.match(/fz\d/)[0] : ""}"${c.span ? ` colspan="${c.span}"` : ""}${c.tip ? ` title="${esc(c.tip)}"` : ""}>${esc(c.h)}</th>`).join("")}</tr></thead>`;
+  const body = rows.map((r, n) => {
+    const x = calc(r);
+    return `<tr data-id="${r.id}" class="${r.kind}${x.down ? " down" : ""}">
+      <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for miniature colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
+  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. Click <b>Import encounter</b> to open an encounter .json file (<b>Export JSON…</b> in the Encounter Builder) and make sheets from its battles, or <b>Add enemy</b> / <b>Add ally</b> to add rows by hand.</td></tr>`;
+  $("sheet").innerHTML = colg + head + `<tbody>${body}</tbody>`;
+  $("tabs").innerHTML = state.sheets.map((sh, i) =>
+    `<button data-i="${i}" class="${i === state.cur ? "on" : ""}" draggable="true" title="Double-click to rename. Drag to move.">${esc(sh.title)}</button>`).join("")
+    + `<button class="x" id="addSheet" title="New sheet with the same allies" aria-label="New sheet"><i class="i">&#xE710;</i></button>`
+    + `<button class="x" id="delSheet" title="Delete this sheet (the last one leaves an empty sheet)" aria-label="Delete sheet"><i class="i">&#xE74D;</i></button>`
+    + `<span class="hint">Enter moves down · Tab moves right · type 7+5 in a damage cell · double-click a tab to rename it, drag it to move it</span>`;
+  if (focus) focusCell(focus.id, focus.k);
+}
+function cellHtml(r, c, x, rows) {
+  const v = getVal(r, c);
+  if (c.t === "ro") {
+    const val = c.k === "rank" ? rankOf(r, rows) : c.k === "chp" ? (x.chp ?? "") : (x.net || "");
+    return `<td class="ro ${c.cls}${c.k === "chp" ? " " + x.cls : ""}" data-c="${c.k}">${esc(val)}</td>`;
+  }
+  if (c.t === "chk") return `<td class="${c.cls}"><input type="checkbox" data-k="conc"${r.conc ? " checked" : ""} title="Concentrating"></td>`;
+  if (c.t === "cond") return `<td class="${c.cls}"><button data-k="cond" title="${esc(r.cond.join(", ") || "Click to set conditions")}">${condHtml(r)}</button></td>`;
+  if (c.t === "link") return `<td class="${c.cls}">${r.ddb ? `<a href="${esc(r.ddb)}" target="_blank" rel="noopener" tabindex="-1">D&amp;D Beyond</a>` : ""}</td>`;
+  const bad = (c.f || ["roll", "ac", "mhp"].includes(c.k)) && Number.isNaN(num(v)) ? " bad" : "";
+  const extra = c.k === "name" ? ` list="${r.kind === "enemy" ? "mlist" : ""}" placeholder="${r.kind === "enemy" ? "monster name" : "name"}"` : "";
+  const paint = c.k === "name" && r.color
+    ? ` style="background:${r.color};color:${inkFor(r.color)}" title="${esc(colourName(r.color))}${r.kind === "enemy" ? " miniature" : ""}"` : "";
+  return `<td class="${c.cls}${bad}"${paint}><input data-k="${c.k}" value="${esc(v)}" spellcheck="false" autocomplete="off"${extra}></td>`;
+}
+// after typing: only the numbers that depend on it change, so the cell keeps the cursor
+function refresh() {
+  const s = sheet();
+  $("sheet").querySelectorAll("tbody tr[data-id]").forEach(tr => {
+    const r = rowById(tr.dataset.id); if (!r) return;
+    const x = calc(r);
+    tr.classList.toggle("down", x.down);
+    const set = (k, val, cls) => { const td = tr.querySelector(`td[data-c="${k}"]`); if (td) { td.textContent = val; if (cls) td.className = td.className.replace(/\bhp-\w+/, cls); } };
+    set("rank", rankOf(r, s.rows)); set("chp", x.chp ?? "", x.cls); set("net", x.net || "");
+  });
+}
+function focusCell(id, k) {
+  const el = $("sheet").querySelector(`tr[data-id="${CSS.escape(id)}"] [data-k="${CSS.escape(k)}"]`);
+  if (el) { el.focus({ preventScroll: false }); if (el.select) el.select(); }
+}
+function focusedCell() {
+  const el = document.activeElement, tr = el && el.closest && el.closest("tr[data-id]");
+  return tr && el.dataset.k ? { id: tr.dataset.id, k: el.dataset.k } : null;
+}
+
+// ---------- typing in cells ----------
+const grid = $("sheet");
+let editSnap = null, edited = false, focusVal = "";
+grid.addEventListener("focusin", e => {
+  const el = e.target; if (!el.dataset.k) return;
+  editSnap = JSON.stringify(state); edited = false; focusVal = el.value ?? "";
+  if (el.select && el.type !== "checkbox") el.select();
+});
+grid.addEventListener("input", e => {
+  const el = e.target, k = el.dataset.k; if (!k || el.type === "checkbox") return;
+  const r = rowById(el.closest("tr").dataset.id), c = COLS.find(c => c.k === k); if (!r || !c) return;
+  if (!edited) { undoStack.push(editSnap); edited = true; }
+  setVal(r, c, el.value);
+  if (k === "roll") { delete r.tie; delete r.noDex; }
+  el.closest("td").classList.toggle("bad", (c.f || ["roll", "ac", "mhp"].includes(k)) && Number.isNaN(num(el.value)));
+  refresh(); save();
+});
+grid.addEventListener("change", e => {
+  const el = e.target, k = el.dataset.k; if (!k) return;
+  const r = rowById(el.closest("tr").dataset.id); if (!r) return;
+  if (el.type === "checkbox") { snap(); r.conc = el.checked; save(); return; }
+  if (k === "name" && r.kind === "enemy") fillFromMonster(r, el.closest("tr"));
+  if (["name", "note2", "ac", "mhp"].includes(k)) remember(r);
+  const c = COLS.find(c => c.k === k);
+  if (c && c.f === "dmg" && r.conc) { const d = num(el.value); if (d > 0) toast(`<b>${esc(r.name || "This one")}</b> is concentrating: Constitution save <b>DC ${Math.min(30, Math.max(10, Math.floor(d / 2)))}</b>`); }
+  // a damage or heal value was added or cleared: one more or one less column (after the cursor has moved on)
+  if (c && c.f && columns().filter(o => o.f === c.f).length !== COLS.filter(o => o.f === c.f).length) setTimeout(() => render(focusedCell()));
+});
+function fillFromMonster(r, tr) {
+  if (!MON) return;
+  const id = findMonster(r.name);
+  if (!id || id === r.mid) return;
+  if (!r.mid && (String(r.ac).trim() || String(r.mhp).trim())) return;   // typed by hand: leave it
+  Object.assign(r, monsterFields(id));
+  save();
+  setTimeout(() => render(focusedCell() || { id: r.id, k: "name" }));   // after the cursor has moved on
+}
+grid.addEventListener("keydown", e => {
+  const el = e.target, k = el.dataset.k; if (!k) return;
+  const text = el.tagName === "INPUT" && el.type !== "checkbox";
+  const all = text && el.selectionStart === 0 && el.selectionEnd === el.value.length;
+  let dr = 0, dc = 0;
+  // Tab or → out of the last damage/heal cell that just got a value: go to the new empty column next to it
+  const c = COLS.find(o => o.k === k);
+  if (c && c.f && !e.shiftKey && el.value.trim() && c.i === COLS.filter(o => o.f === c.f).length - 1
+      && (e.key === "Tab" || (e.key === "ArrowRight" && (all || el.selectionEnd === el.value.length)))) {
+    e.preventDefault();
+    const id = el.closest("tr").dataset.id;
+    if (el.value !== focusVal) { focusVal = el.value; el.dispatchEvent(new Event("change", { bubbles: true })); }
+    render({ id, k: c.f + (c.i + 1) });
+    return;
+  }
+  switch (e.key) {
+    case "ArrowUp": case "ArrowDown":
+      if (k === "name" && el.list && el.value && !all) return;      // let the monster list take the arrow keys
+      dr = e.key === "ArrowUp" ? -1 : 1; break;
+    case "Enter":
+      if (el.tagName === "BUTTON") return;
+      dr = e.shiftKey ? -1 : 1; break;
+    case "ArrowLeft": if (text && !all && el.selectionStart > 0) return; dc = -1; break;
+    case "ArrowRight": if (text && !all && el.selectionEnd < el.value.length) return; dc = 1; break;
+    case "Escape":
+      if (text && el.value !== focusVal) { el.value = focusVal; el.dispatchEvent(new Event("input", { bubbles: true })); el.select(); }
+      e.preventDefault(); return;
+    default: return;
+  }
+  e.preventDefault();
+  // moving the cursor fires "change" on this cell; at the edge of the sheet it stays, so commit it here
+  if (!move(el, dr, dc) && text && el.value !== focusVal) { focusVal = el.value; el.dispatchEvent(new Event("change", { bubbles: true })); }
+});
+function move(el, dr, dc) {
+  const td = el.closest("td"), tr = td.parentElement;
+  let target = null;
+  if (dr) {
+    let t = tr; const idx = td.cellIndex;
+    do { t = dr > 0 ? t.nextElementSibling : t.previousElementSibling; } while (t && !t.dataset.id);
+    target = t && t.cells[idx] && t.cells[idx].querySelector("[data-k]");
+  } else {
+    let c = td;
+    while (!target && (c = dc > 0 ? c.nextElementSibling : c.previousElementSibling)) target = c.querySelector("[data-k]");
+  }
+  if (!target) return false;
+  target.focus(); if (target.select) target.select();
+  target.closest("td").scrollIntoView({ block: "nearest", inline: "nearest" });
+  return true;
+}
+grid.addEventListener("contextmenu", e => {
+  const tr = e.target.closest("tbody tr[data-id]"); if (!tr) return;
+  e.preventDefault();
+  openRowMenu(rowById(tr.dataset.id), { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
+});
+grid.addEventListener("click", e => {
+  const cb = e.target.closest("button[data-k=cond]"); if (cb) { openConditions(rowById(cb.closest("tr").dataset.id), cb); return; }
+  const g = e.target.closest("tbody th.gut"); if (g) openRowMenu(rowById(g.closest("tr").dataset.id), g);
+});
+
+// ---------- popups ----------
+const pop = $("pop");
+let popFor = null;
+function showPop(html, anchor) {
+  pop.innerHTML = html; pop.hidden = false;
+  const a = anchor.getBoundingClientRect(), p = pop.getBoundingClientRect();
+  pop.style.left = Math.max(6, Math.min(innerWidth - p.width - 6, a.left)) + "px";
+  pop.style.top = (a.bottom + p.height + 6 < innerHeight ? a.bottom + 2 : Math.max(6, a.top - p.height - 2)) + "px";
+}
+function closePop() { if (pop.hidden) return; pop.hidden = true; popFor = null; }
+document.addEventListener("mousedown", e => { if (!pop.hidden && !pop.contains(e.target) && e.button === 0 && !e.target.closest("button[data-k=cond], th.gut, #importBtn, #sortBtn")) closePop(); });
+
+function openConditions(r, anchor) {
+  popFor = { r, anchor };
+  const custom = r.cond.filter(c => !CONDITIONS.includes(c));
+  showPop(`<h4>Conditions: ${esc(r.name || "row")}</h4>
+    <div class="grid">${CONDITIONS.map(c => `<button data-c="${esc(c)}" class="${r.cond.includes(c) ? "on" : ""}">${esc(c)}</button>`).join("")}
+    ${custom.map(c => `<button data-c="${esc(c)}" class="on" title="Click to remove">${esc(c)}</button>`).join("")}</div>
+    <div class="row"><input id="condOther" placeholder="Other: Bless, Hex, Exhaustion 2… (Enter)"><button id="condNone">Clear</button></div>`, anchor);
+  $("condOther").focus();
+}
+function setConditions(r, list) {
+  snap(); r.cond = list; save();
+  const tr = grid.querySelector(`tr[data-id="${CSS.escape(r.id)}"]`), b = tr && tr.querySelector("button[data-k=cond]");
+  if (b) { b.innerHTML = condHtml(r); b.title = r.cond.join(", ") || "Click to set conditions"; }
+}
+pop.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !popFor) return;
+  if (popFor.r && b.dataset.c !== undefined) {
+    const r = popFor.r, c = b.dataset.c;
+    setConditions(r, r.cond.includes(c) ? r.cond.filter(x => x !== c) : [...r.cond, c]);
+    if (!CONDITIONS.includes(c)) b.remove(); else b.classList.toggle("on");
+  } else if (b.id === "condNone") { setConditions(popFor.r, []); closePop(); }
+  else if (popFor.menu) popFor.menu(b.dataset.a, b, e);
+});
+pop.addEventListener("keydown", e => {
+  if (e.key === "Escape") { const a = popFor && popFor.anchor; closePop(); if (a && a.focus) a.focus(); e.preventDefault(); return; }
+  if (e.key === "Enter" && e.target.matches(".dexIn, .d20In")) {
+    e.preventDefault();
+    const ins = [...pop.querySelectorAll(e.target.matches(".dexIn") ? ".dexIn" : ".d20In")];
+    const next = ins.slice(ins.indexOf(e.target) + 1).find(i => !i.value.trim());
+    if (next && e.target.value.trim()) next.focus(); else popFor.menu("next");
+    return;
+  }
+  if (e.key === "Enter" && e.target.id === "condOther" && e.target.value.trim()) {
+    const r = popFor.r, v = e.target.value.trim();
+    if (!r.cond.includes(v)) setConditions(r, [...r.cond, v]);
+    openConditions(r, popFor.anchor);
+  } else if (e.key === "Enter" && e.target.id === "condOther") { const a = popFor.anchor; closePop(); a.focus(); }
+});
+
+function openRowMenu(r, anchor) {
+  const s = sheet(), i = s.rows.indexOf(r);
+  // colours other enemies of the same kind already have get a dot
+  // enemies: the miniature's colour (orange by default). Allies: any colour (green by default), kept for that name on every sheet.
+  const enemy = r.kind === "enemy", DEF = enemy ? "#ff9900" : "";
+  const taken = new Set(s.rows.filter(o => o !== r && (enemy ? o.kind === "enemy" && unitKey(o) === unitKey(r) : o.kind === "party")).map(o => o.color || DEF));
+  const cur = r.color || DEF;
+  const list = enemy ? COLOURS : [["Green (default)", ""], ...COLOURS.filter(c => c[0] !== "Green")];
+  const other = enemy ? "another " + esc(r.name.replace(/\s+\d{1,2}$/, "")) : "another ally";
+  const swatches = `<div class="swl">${enemy ? "Miniature colour" : "Colour (on every sheet)"}</div><div class="sws">${list.map(([n, h]) =>
+    `<button class="sw${h === cur ? " on" : ""}${taken.has(h) ? " used" : ""}" data-a="color" data-col="${h}" style="background:${h || "var(--party)"};color:${h ? inkFor(h) : "var(--party-ink)"}"
+      title="${n}${taken.has(h) ? ` (already used by ${other})` : ""}" aria-label="${n}${h === cur ? ", chosen" : ""}"></button>`).join("")}</div><hr>`;
+  showPop(`<h4>${esc(r.name || "Row " + (i + 1))}</h4><div class="menu">${swatches}
+    <button data-a="dup"><i class="i">&#xE8C8;</i>Copy row</button>
+    <button data-a="up"${i ? "" : " disabled"}><i class="i">&#xE74A;</i>Move up</button>
+    <button data-a="down"${i < s.rows.length - 1 ? "" : " disabled"}><i class="i">&#xE74B;</i>Move down</button>
+    <button data-a="kind"><i class="i">&#xE8AB;</i>${r.kind === "party" ? "Make enemy" : "Make ally"}</button>
+    <hr><button data-a="del" class="danger"><i class="i">&#xE74D;</i>Delete row</button></div>`, anchor);
+  popFor = { anchor, menu: (a, b) => {
+    const rows = s.rows, j = rows.indexOf(r); if (j < 0) return closePop();
+    snap();
+    if (a === "color") {
+      const col = b.dataset.col === DEF || !b.dataset.col ? undefined : b.dataset.col;
+      r.color = col;
+      if (!enemy && r.name.trim()) {   // the same player on the other sheets too, and next time
+        const n = r.name.trim().toLowerCase();
+        state.sheets.forEach(sh => sh.rows.forEach(o => { if (o.kind === "party" && o.name.trim().toLowerCase() === n) o.color = col; }));
+        remember(r);
+      }
+    }
+    else if (a === "dup") { const c = copyRow(r, rows); rows.splice(j + 1, 0, c); }
+    else if (a === "up" && j > 0) [rows[j - 1], rows[j]] = [rows[j], rows[j - 1]];
+    else if (a === "down" && j < rows.length - 1) [rows[j + 1], rows[j]] = [rows[j], rows[j + 1]];
+    else if (a === "kind") r.kind = r.kind === "party" ? "enemy" : "party";
+    else if (a === "del") { rows.splice(j, 1); toast(`Deleted ${esc(r.name || "row")}`, true); }
+    save(); closePop(); render();
+  } };
+}
+// "Goblin 2" -> "Goblin 3" (the next free number); "Goblin" -> "Goblin 2"
+function copyRow(r, rows) {
+  const base = r.name.replace(/\s+\d{1,2}$/, "").trim();
+  let n = 1;
+  for (const o of rows) { const m = o.name.trim().match(/^(.*?)\s+(\d{1,2})$/); if (o.name.trim() === base) n = Math.max(n, 1); if (m && m[1] === base) n = Math.max(n, +m[2]); }
+  return newRow(r.kind, { ...r, id: uid(), name: base ? `${base} ${n + 1}` : "", cond: [], conc: false, dmg: [], heal: [], tie: undefined, color: undefined });
+}
+
+// ---------- sorting and rolling ----------
+// Same Roll: the house rule from the Encounter Builder's Quick rules. Monsters of one kind (same roll) act together,
+// so they count as one; the box asks once for a player's DEX and then shows who goes first and why.
+const RULE = `<p class="rule">House rule: highest Dexterity goes first. Same Dexterity: both roll a d20 with no modifier, highest goes first.</p>`;
+function dexOf(r) {
+  const own = num(r.dex); if (Number.isFinite(own)) return own;
+  const m = r.mid && MON && MON[r.mid], d = m && String(m.abilities || "").match(/DEX\s+(\d+)/);
+  return d ? +d[1] : null;
+}
+function unitKey(r) { return r.kind === "enemy" && r.mid ? "m:" + r.mid : "r:" + r.id; }
+const unitName = u => u.length > 1 ? `${u[0].name.replace(/\s+\d{1,2}$/, "")} ×${u.length}` : u[0].name;
+function tieGroups(rows) {
+  const byRoll = new Map();
+  for (const r of rows) {
+    const v = num(r.roll); if (!r.name.trim() || !Number.isFinite(v)) continue;
+    if (!byRoll.has(v)) byRoll.set(v, new Map());
+    const units = byRoll.get(v), k = unitKey(r);
+    if (!units.has(k)) units.set(k, []);
+    units.get(k).push(r);
+  }
+  return [...byRoll].filter(([, u]) => u.size > 1).sort((a, b) => b[0] - a[0]).map(([roll, u]) => ({ roll, units: [...u.values()] }));
+}
+// Sort in up to three steps in one box: ask a missing DEX, then the d20 roll-off results (rolled with real dice),
+// then show who goes first and why
+function sortRows() {
+  const groups = tieGroups(sheet().rows);
+  if (groups.some(g => g.units.some(u => dexOf(u[0]) === null && !u[0].noDex))) return askDex(groups);
+  const need = rollOffsNeeded(groups);
+  if (need.length) return askD20(need);
+  applySort(groups);
+}
+const useDexOf = g => g.units.every(u => dexOf(u[0]) !== null);
+// tied units with the same DEX (or no DEX) whose roll-off is missing or came out equal
+function rollOffsNeeded(groups) {
+  const need = [];
+  for (const g of groups) {
+    const useDex = useDexOf(g), level = new Map();
+    for (const u of g.units) { const k = useDex ? dexOf(u[0]) : "none"; if (!level.has(k)) level.set(k, []); level.get(k).push(u); }
+    for (const [dex, us] of level) {
+      if (us.length < 2) continue;
+      const t = us.map(u => u[0].tie);
+      if (!t.every(Number.isFinite) || new Set(t).size < t.length) need.push({ roll: g.roll, dex: useDex ? dex : null, units: us, again: t.every(Number.isFinite) });
+    }
+  }
+  return need;
+}
+function askDex(groups) {
+  showPop(`<h4>Same Roll: who goes first?</h4>${RULE}<div class="ties ask">${groups.map(g => `<div class="h">Roll ${g.roll}</div>` + g.units.map(u => {
+    const d = dexOf(u[0]);
+    return `<span>${esc(unitName(u))}</span><label>DEX <input class="dexIn" data-ids="${u.map(r => r.id).join(",")}" value="${d ?? ""}" inputmode="numeric" placeholder="?" aria-label="Dexterity of ${esc(unitName(u))}"></label>`;
+  }).join("")).join("")}</div>
+    <p class="muted">Players' DEX is remembered. Leave one empty to settle that Roll with a d20 roll-off only.</p>
+    <div class="acts"><button data-a="next" class="primary">Next</button></div>`, $("sortBtn"));
+  popFor = { anchor: $("sortBtn"), menu: a => {
+    if (a !== "next") return;
+    pop.querySelectorAll(".dexIn").forEach(inp => inp.dataset.ids.split(",").forEach(id => {
+      const r = rowById(id); if (!r) return;
+      r.dex = inp.value.trim(); r.noDex = !r.dex && !dexOf(r);   // left empty on purpose: roll-off only
+      remember(r);
+    }));
+    sortRows();
+  } };
+  const empty = [...pop.querySelectorAll(".dexIn")].find(i => !i.value); (empty || pop.querySelector(".dexIn")).focus();
+}
+function askD20(need) {
+  const again = need.some(n => n.again);
+  showPop(`<h4>${again ? "Still the same: roll again" : "Roll-off: roll a d20 each"}</h4>${RULE}<div class="ties ask">${need.map(n =>
+    `<div class="h">Roll ${n.roll}${n.dex !== null ? ` · DEX ${n.dex} for ${n.units.length === 2 ? "both" : "all"}` : ""}</div>` + n.units.map(u =>
+      `<span>${esc(unitName(u))}</span><label>d20 <input class="d20In" data-ids="${u.map(r => r.id).join(",")}" value="" inputmode="numeric" placeholder="1–20" aria-label="d20 roll of ${esc(unitName(u))}"></label>`
+    ).join("")).join("")}</div>
+    <p class="muted">Roll with no modifier and type what the dice show. Highest goes first.</p>
+    <div class="acts"><button data-a="next" class="primary">Sort</button></div>`, $("sortBtn"));
+  popFor = { anchor: $("sortBtn"), menu: a => {
+    if (a !== "next") return;
+    const ins = [...pop.querySelectorAll(".d20In")];
+    const bad = ins.find(i => !(Number.isInteger(num(i.value)) && num(i.value) >= 1 && num(i.value) <= 20));
+    if (bad) { bad.focus(); bad.select(); bad.setAttribute("aria-invalid", "true"); return; }
+    ins.forEach(i => i.dataset.ids.split(",").forEach(id => { const r = rowById(id); if (r) r.tie = num(i.value); }));
+    sortRows();
+  } };
+  pop.querySelector(".d20In").focus();
+}
+function applySort(groups) {
+  const s = sheet(); snap();
+  const place = new Map(), result = [];   // row id -> place within its tie (0 goes first)
+  for (const g of groups) {
+    const useDex = useDexOf(g), dexKey = u => useDex ? dexOf(u[0]) : 0;
+    const level = new Map();
+    for (const u of g.units) { const k = dexKey(u); if (!level.has(k)) level.set(k, []); level.get(k).push(u); }
+    for (const us of level.values()) if (us.length < 2) us[0].forEach(r => delete r.tie);   // DEX settled it
+    const order = [...g.units].sort((a, b) => dexKey(b) - dexKey(a) || (b[0].tie ?? 0) - (a[0].tie ?? 0));
+    order.forEach((u, i) => u.forEach(r => place.set(r.id, i)));
+    result.push({ roll: g.roll, useDex, order });
+  }
+  const key = r => { const v = num(r.roll); return Number.isFinite(v) ? v : -Infinity; };
+  s.rows = s.rows.map((r, i) => [r, i])
+    .sort((a, b) => key(b[0]) - key(a[0]) || (place.get(a[0].id) ?? 0) - (place.get(b[0].id) ?? 0) || a[1] - b[1]).map(x => x[0]);
+  save(); render(focusedCell());
+  if (!result.length) { closePop(); return; }
+  showPop(`<h4>Same Roll: who goes first</h4>${RULE}<div class="ties res">${result.map(g => `<div class="h">Roll ${g.roll}</div>` + g.order.map((u, i) => {
+    const why = [g.useDex ? `DEX <b>${dexOf(u[0])}</b>` : "", Number.isFinite(u[0].tie) ? `d20 roll-off <b>${u[0].tie}</b>` : ""].filter(Boolean).join(" · ");
+    return `<span class="n">${i + 1}.</span><span>${esc(unitName(u))}</span><span class="why">${why}</span>`;
+  }).join("")).join("")}</div>
+    <div class="acts"><button data-a="ok" class="primary">OK</button></div>`, $("sortBtn"));
+  popFor = { anchor: $("sortBtn"), menu: () => closePop() };
+  pop.querySelector(".primary").focus();
+}
+function rollEnemies(each) {
+  const s = sheet(), todo = s.rows.filter(r => r.kind === "enemy" && r.name.trim() && !String(r.roll).trim());
+  if (!todo.length) { toast("Every enemy already has a Roll. Clear a Roll cell to roll it again."); return; }
+  snap();
+  const group = {}, d20 = () => 1 + Math.floor(Math.random() * 20);
+  for (const r of todo) {
+    const g = each ? r.id : (r.mid || r.name.replace(/\s+\d{1,2}$/, "").trim().toLowerCase());
+    group[g] ??= d20() + initBonus(r);
+    r.roll = String(group[g]);
+  }
+  save(); render(focusedCell());
+  toast(`Rolled for ${todo.length} enem${todo.length === 1 ? "y" : "ies"}. Type the players' rolls, then click <b>Sort</b>.`);
+}
+
+// ---------- sheets and the Encounter Builder's encounter ----------
+function readEncounter() { try { const e = JSON.parse(localStorage.getItem(ENC_KEY)); return e && Array.isArray(e.battles) ? e : null; } catch { return null; } }
+function sheetFromBattle(e, b) {
+  return newSheet(b.title || "Battle", [
+    ...(e.players || []).map(partyRow),
+    ...(b.monsters || []).flatMap(enemyRows),
+    ...(e.companions || []).map(partyRow)]);
+}
+// Import encounter: an .encounter.json file (Export JSON… in the Encounter Builder). When this page shares the
+// Encounter Builder's storage (both pages open in the same Chrome or Edge), its current encounter is offered too.
+function openImport() {
+  const e = readEncounter();
+  if (e && e.battles.some(b => (b.monsters || []).length)) showImport(e, true);
+  else $("encFile").click();
+}
+$("encFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) f.text().then(t => openEncounterText(t, f.name)); };
+document.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
+document.addEventListener("drop", e => {
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  e.preventDefault(); f.text().then(t => openEncounterText(t, f.name));
+});
+// also called by the desktop app for a file dropped on Combat Tracker.exe
+window.openEncounterText = (text, name) => {
+  let e; try { e = JSON.parse(text); } catch {}
+  if (!e || !Array.isArray(e.battles) || !e.battles.some(b => Array.isArray(b.monsters) && b.monsters.length)) {
+    toast(`<b>${esc(name)}</b> is not an encounter with monsters. Use <b>Export JSON…</b> in the Encounter Builder to make one.`);
+    return;
+  }
+  showImport(e, false);
+};
+async function showImport(e, fromBrowser) {
+  const battles = e.battles.filter(b => Array.isArray(b.monsters) && b.monsters.length);
+  if (!await loadMonsters()) { toast("Could not read EncounterBuilder/monsters.json. Keep this page in the tools folder, next to the EncounterBuilder folder."); return; }
+  const n = b => b.monsters.reduce((t, m) => t + (parseInt(m.count) || 0), 0);
+  // all battles ticked to start with: one click takes them all, or untick the ones not wanted
+  showPop(`<h4>${esc(e.session || "Encounter")}</h4><div class="pick">
+    ${battles.length > 1 ? `<label class="all"><input type="checkbox" id="pickAll" checked>All battles (${battles.length})</label>` : ""}
+    ${battles.map((b, i) => `<label><input type="checkbox" class="pickB" data-i="${i}" checked>${esc(b.title)}<span class="muted">${n(b)} enemies</span></label>`).join("")}</div>
+    <p class="muted">Players: ${esc((e.players || []).join(", ") || "none")}${(e.companions || []).length ? " · Companions: " + esc(e.companions.join(", ")) : ""}</p>
+    <div class="acts">${fromBrowser ? `<button data-a="file" title="Open an encounter .json file instead">Open file…</button>` : ""}
+      <button data-a="replace" title="Delete the sheets you have now and make one sheet per ticked battle">Replace all sheets</button>
+      <button data-a="add" class="primary" title="Keep the sheets you have and add one per ticked battle">Add as new sheets</button></div>`, $("importBtn"));
+  const boxes = [...pop.querySelectorAll(".pickB")], all = $("pickAll");
+  const sync = () => {
+    const k = boxes.filter(c => c.checked).length;
+    if (all) { all.checked = k === boxes.length; all.indeterminate = k > 0 && k < boxes.length; }
+    pop.querySelectorAll("button[data-a=add], button[data-a=replace]").forEach(b => b.disabled = !k);
+  };
+  if (all) all.onchange = () => { boxes.forEach(c => c.checked = all.checked); sync(); };
+  boxes.forEach(c => c.onchange = sync);
+  pop.querySelector("button.primary").focus();
+  popFor = { anchor: $("importBtn"), menu: a => {
+    if (a === "file") { closePop(); $("encFile").click(); return; }
+    if (a !== "add" && a !== "replace") return;
+    const picked = boxes.filter(c => c.checked).map(c => battles[+c.dataset.i]);
+    if (!picked.length) return;
+    snap();
+    const made = picked.map(bt => sheetFromBattle(e, bt));
+    if (a === "replace" || (state.sheets.length === 1 && !state.sheets[0].rows.length)) {   // an empty starting sheet goes too
+      state.sheets = made; state.cur = 0;
+    } else {
+      state.cur = state.sheets.length; state.sheets.push(...made);
+    }
+    toast(`${a === "replace" ? "Made" : "Added"} ${made.length} sheet${made.length > 1 ? "s" : ""} from ${esc(e.session || "the encounter")}`, true);
+    $("importBtn").classList.remove("has");
+    save(); closePop(); render();
+  } };
+}
+addEventListener("storage", e => {
+  if (e.key === ENC_KEY) $("importBtn").classList.add("has");        // the encounter changed in the Encounter Builder
+  if (e.key === KEY && e.newValue) { state = load(); render(focusedCell()); }   // another tracker window
+});
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "addSheet") {
+    snap();
+    const allies = sheet().rows.filter(r => r.kind === "party").map(r => newRow("party", { name: r.name, ac: r.ac, mhp: r.mhp, note2: r.note2, dex: r.dex, color: r.color }));
+    state.sheets.push(newSheet(`${state.sheets.length + 1} Strid`, allies)); state.cur = state.sheets.length - 1;
+  } else if (b.id === "delSheet") {
+    snap(); toast(`Deleted sheet ${esc(sheet().title)}`, true);
+    state.sheets.splice(state.cur, 1); state.cur = Math.max(0, state.cur - 1);
+    if (!state.sheets.length) state.sheets = [newSheet("1 Strid")];   // there is always a sheet to type in
+  } else if (b.dataset.i !== undefined) state.cur = +b.dataset.i;
+  save(); render();
+});
+// drag a tab left or right to change the order of the sheets
+let dragI = null;
+const tabBtns = () => [...$("tabs").querySelectorAll("button[data-i]")];
+function dropAt(x) {   // the sheet index the dragged tab goes in front of
+  for (const b of tabBtns()) { const r = b.getBoundingClientRect(); if (x < r.left + r.width / 2) return +b.dataset.i; }
+  return state.sheets.length;
+}
+$("tabs").addEventListener("dragstart", e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  dragI = +b.dataset.i; b.classList.add("drag");
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", b.textContent);
+});
+$("tabs").addEventListener("dragover", e => {
+  if (dragI === null) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = "move";
+  const at = dropAt(e.clientX), n = state.sheets.length, still = at === dragI || at === dragI + 1;
+  tabBtns().forEach(b => { const i = +b.dataset.i; b.classList.toggle("before", !still && i === at); b.classList.toggle("after", !still && at === n && i === n - 1); });
+});
+$("tabs").addEventListener("drop", e => {
+  if (dragI === null) return;
+  e.preventDefault();
+  const from = dragI; let at = dropAt(e.clientX); dragI = null;
+  if (at === from || at === from + 1) return;
+  snap();
+  const cur = sheet(), [moved] = state.sheets.splice(from, 1);
+  state.sheets.splice(at > from ? at - 1 : at, 0, moved);
+  state.cur = state.sheets.indexOf(cur);
+  save(); render(focusedCell());
+});
+$("tabs").addEventListener("dragend", () => { dragI = null; tabBtns().forEach(b => b.classList.remove("drag", "before", "after")); });
+$("tabs").addEventListener("dblclick", e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  const sh = state.sheets[+b.dataset.i], t = prompt("Sheet name", sh.title);
+  if (t && t.trim()) { snap(); sh.title = t.trim(); save(); render(); }
+});
+
+// ---------- toolbar ----------
+function addRow(kind) {
+  snap();
+  const s = sheet(), r = newRow(kind);
+  if (kind === "enemy") { let j = -1; s.rows.forEach((o, i) => { if (o.kind === "enemy") j = i; }); s.rows.splice(j + 1, 0, r); }   // after the last enemy
+  else s.rows.push(r);
+  save(); render({ id: r.id, k: "name" });
+}
+$("sortBtn").onclick = sortRows;
+$("rollBtn").onclick = e => rollEnemies(e.shiftKey);
+$("addEnemy").onclick = () => addRow("enemy");
+$("addAlly").onclick = () => addRow("party");
+$("importBtn").onclick = openImport;
+$("undoBtn").onclick = undo;
+$("resetBtn").onclick = () => {
+  snap();
+  sheet().rows.forEach(r => Object.assign(r, { roll: "", dmg: [], heal: [], cond: [], conc: false, tie: undefined, noDex: undefined }));
+  save(); render(); toast(`Cleared ${esc(sheet().title)}`, true);
+};
+
+// text size and Easy Read (own settings: this window is usually on another screen than the Encounter Builder)
+let view = { easy: true, easySize: 19, classicSize: 13 };
+try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}); } catch {}
+function applyView() {
+  document.body.classList.toggle("easy", view.easy);
+  const fs = view.easy ? view.easySize : view.classicSize;
+  $("sheet").style.setProperty("--fs", fs + "px");
+  $("sizeTxt").textContent = fs + "px";
+  $("easyBtn").classList.toggle("on", !view.easy);
+  $("easyBtn").setAttribute("aria-pressed", String(!view.easy));
+  $("easyBtn").title = view.easy ? "Show the plain spreadsheet look" : "Back to Easy Read: bigger, more spaced text";
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch {}
+}
+function size(d) {
+  const k = view.easy ? "easySize" : "classicSize";
+  view[k] = Math.max(10, Math.min(40, view[k] + d)); applyView();
+}
+$("szDown").onclick = () => size(-1);
+$("szUp").onclick = () => size(1);
+$("easyBtn").onclick = () => { view.easy = !view.easy; applyView(); render(focusedCell()); };
+$("wrap").addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); size(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
+function themeLabel() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("themeBtn").innerHTML = dark ? '<i class="i">&#xE706;</i>Light mode' : '<i class="i">&#xE708;</i>Dark mode';
+  $("themeBtn").title = dark ? "Switch to light mode (the Encounter Builder follows)" : "Switch to dark mode (the Encounter Builder follows)";
+}
+$("themeBtn").onclick = () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); themeLabel(); };
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "z" && !(document.activeElement.closest && document.activeElement.closest("#pop"))) {
+    if (!edited || !document.activeElement.dataset.k) { e.preventDefault(); undo(); }   // in a changed cell: the cell's own undo
+    else edited = false;
+    return;
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); sortRows(); return; }
+  if (e.ctrlKey && (e.key === "=" || e.key === "+")) { e.preventDefault(); size(1); return; }
+  if (e.ctrlKey && e.key === "-") { e.preventDefault(); size(-1); return; }
+  if (e.key === "Escape") closePop();
+});
+
+let toastT;
+function toast(html, canUndo) {
+  const t = $("toast"); t.innerHTML = `<span>${html}</span>` + (canUndo ? `<button id="toastUndo">Undo</button>` : "");
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, canUndo ? 8000 : 5000);
+}
+$("toast").onclick = e => { if (e.target.id === "toastUndo") undo(); $("toast").hidden = true; };
+
+applyView(); themeLabel(); render();
+loadMonsters();
+</script>
+</body>
+</html>

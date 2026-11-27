@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encounter Builder</title>
+<script>
+// theme: the saved choice from the 🌙/☀️ button, otherwise the Windows / browser setting
+(function () {
+  var saved = null, mq = matchMedia("(prefers-color-scheme: dark)");
+  try { saved = localStorage.getItem("monsterBrowser.theme"); } catch (e) {}
+  function apply() { document.documentElement.dataset.theme = saved === "dark" || saved === "light" ? saved : (mq.matches ? "dark" : "light"); }
+  apply();
+  mq.addEventListener("change", apply);
+  window.setTheme = function (t) { saved = t; try { localStorage.setItem("monsterBrowser.theme", t); } catch (e) {} apply(); };
+})();
+</script>
+<style>
+:root {
+  --bg: #f4f1ea;
+  --panel: #fffdf8;
+  --ink: #2a2622;
+  --muted: #6b6258;
+  --line: #ddd5c7;
+  --accent: #8a1c1c;
+  --accent-soft: #f3e4df;
+  --block: #fdf6e3;
+  --block-rule: #9c2b1b;
+  --sel: #efe3cf;
+}
+:root[data-theme="dark"] {
+  --bg: #1b1917;
+  --panel: #242120;
+  --ink: #e9e3da;
+  --muted: #a39a8e;
+  --line: #3a3532;
+  --accent: #e0806e;
+  --accent-soft: #3a2723;
+  --block: #2a2522;
+  --block-rule: #c4533f;
+  --sel: #36302b;
+}
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; flex-direction: column;
+}
+header {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+header h1 { font-size: 16px; margin: 0 12px 0 0; color: var(--accent); }
+input, select, button {
+  font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#q { flex: 1 1 220px; min-width: 160px; }
+label.chk { display: flex; gap: 4px; align-items: center; color: var(--muted); white-space: nowrap; }
+.cr-range { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.cr-range select { padding: 5px 4px; }
+
+main { flex: 1; display: grid; grid-template-columns: minmax(280px, 380px) 1fr; min-height: 0; }
+#listWrap { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+#count { padding: 6px 12px; color: var(--muted); font-size: 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+#list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+#list li {
+  padding: 6px 12px; border-bottom: 1px solid var(--line); cursor: pointer;
+  display: grid; grid-template-columns: 1fr auto; gap: 0 8px;
+}
+#list li:hover { background: var(--accent-soft); }
+#list li.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+#list .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .cr { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+#list .sub { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .xp { color: var(--muted); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+
+#detail { overflow-y: auto; padding: 20px 16px 40px; min-height: 0; }
+.empty { color: var(--muted); text-align: center; margin-top: 15vh; }
+.back { display: none; margin-bottom: 10px; }
+
+.cards { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: flex-start; }
+.cards .sb { flex: 0 1 760px; min-width: 0; }
+.cards.multi .sb { flex-basis: 470px; }
+.pinbar { max-width: 1600px; margin: 0 auto 10px; color: var(--muted); font-size: 14px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.sb.pinned { border-top-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 1px 6px rgba(0,0,0,.12); }
+.pin { float: right; font-size: 15px; line-height: 1; padding: 3px 6px; margin-left: 8px; background: transparent; opacity: .55; }
+.pin:hover, .sb.pinned .pin { opacity: 1; }
+.sb.pinned .pin { background: var(--accent-soft); border-color: var(--accent); }
+#list li.locked .nm::before { content: "🔒 "; font-size: 11px; }
+.sb {
+  margin: 0; background: var(--block);
+  border-top: 4px solid var(--block-rule); border-bottom: 4px solid var(--block-rule);
+  padding: 14px 18px; box-shadow: 0 1px 6px rgba(0,0,0,.12);
+}
+.sb h2 { font-family: Georgia, "Times New Roman", serif; font-variant: small-caps; color: var(--accent); margin: 0; font-size: 26px; line-height: 1.15; }
+.sb .meta { font-style: italic; margin: 2px 0 6px; }
+.sb .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.tag { font-size: 14px; padding: 1px 7px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.tag.key { cursor: pointer; font-family: ui-monospace, Consolas, monospace; }
+.rule { height: 2px; background: linear-gradient(90deg, var(--block-rule), transparent); margin: 8px 0; border: 0; }
+.sb .line { margin: 2px 0; }
+.sb .line b { color: var(--accent); }
+.abil { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; gap: 4px; margin: 6px 0; }
+.abil div b { display: block; color: var(--accent); font-size: 14px; }
+.sb h3 {
+  font-family: Georgia, serif; font-variant: small-caps; font-weight: normal; color: var(--accent);
+  font-size: 19px; margin: 14px 0 4px; border-bottom: 1px solid var(--block-rule);
+}
+.sb p { margin: 5px 0; }
+.sb p .in { font-weight: 700; font-style: italic; }
+.tracker { margin-top: 14px; font-size: 14px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+.dmnote { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+a.ddb { color: var(--accent); text-decoration: none; font-size: 14px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+a.ddb:hover { text-decoration: underline; }
+.sb h2 a.ddb { font-family: system-ui, sans-serif; font-variant: normal; font-size: 14px; vertical-align: middle; }
+mark { background: #f5d76e; color: #000; border-radius: 2px; }
+
+#loader { max-width: 480px; margin: 12vh auto; text-align: center; padding: 0 16px; }
+#drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px 16px; margin-top: 14px; color: var(--muted); }
+#drop.over { border-color: var(--accent); background: var(--accent-soft); }
+
+/* --- encounter panel --- */
+main.enc-open { grid-template-columns: minmax(260px, 340px) 1fr 340px; }
+#enc { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 10px 12px; gap: 8px; }
+#enc[hidden] { display: none; }
+#enc h2 { font-size: 15px; margin: 0; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+#enc label { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+#enc input, #enc textarea { width: 100%; min-width: 0; }
+#enc textarea { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; resize: vertical; min-height: 36px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tabs button { padding: 3px 8px; font-size: 14px; }
+.tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+#encList { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+#encList li { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: center; }
+#encList .nm { font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#encList .sub { grid-column: 1; color: var(--muted); font-size: 14px; }
+#encList .ctl { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 3px; align-items: center; }
+#encList .ctl button { padding: 2px 7px; }
+#encList .ctl input { width: 46px; text-align: center; padding: 3px 2px; }
+#encList .bad { color: #c00; }
+#encXp { font-size: 14px; }
+#encXp .rate { font-weight: 700; color: var(--accent); }
+#encXp .bad { color: #c00; font-size: 14px; }
+#encXp .sess { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+#encXp table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 4px; }
+#encXp td { padding: 1px 4px 1px 0; }
+#encXp td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+#encXp tr.on td { font-weight: 700; }
+.enc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.enc-actions .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.hint { font-size: 14px; color: var(--muted); margin: 0; }
+#encBuild { font-size: 14px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); }
+#encBuild.bad { border-color: #c00; }
+#encBuild pre { white-space: pre-wrap; margin: 0 0 6px; font: inherit; }
+#encBuild .files { display: flex; flex-wrap: wrap; gap: 6px; }
+.add { float: right; font-size: 14px; padding: 3px 9px; margin-left: 6px; font-family: system-ui, sans-serif; font-variant: normal; }
+.add .n { color: var(--muted); font-size: 14px; }
+.defeat { float: right; font-size: 14px; line-height: 1; padding: 4px 8px; margin-left: 6px; font-family: system-ui, sans-serif; color: var(--muted); }
+.defeat:hover { color: var(--accent); }
+.bn { float: right; font-family: system-ui, sans-serif; font-variant: normal; font-size: 14px; font-weight: 700; color: var(--accent); margin: 4px 2px 0 8px; }
+#list .ladd { padding: 0 6px; font-size: 14px; margin-right: 6px; line-height: 1.4; }
+#list .ladd.has { background: var(--accent); color: #fff; border-color: var(--accent); }
+#encBtn.has { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (max-width: 1100px) { main.enc-open { grid-template-columns: minmax(240px, 300px) 1fr 300px; } }
+
+/* --- battle view: every statblock of one battle in the main area, with HP boxes --- */
+main.fight { grid-template-columns: 1fr; }
+main.fight.enc-open { grid-template-columns: 1fr 340px; }
+main.fight #listWrap { display: none; }
+main.fight #detail { padding: 0 10px 40px; }
+/* the bar stays at the top while scrolling, so "Show library" is always in reach */
+.bbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); }
+body.nohead > header { display: none; }
+#bvList.off, #bvHead.off { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* up to 4 statblocks side by side (4 fit on a 1920px screen with the library and encounter panel hidden) */
+.cards.battle { gap: 12px; }
+.cards.battle .xpv { display: none; }   /* CR and XP are for planning, not needed at the table */
+.cards.battle.multi .sb { flex: 0 1 calc((100% - (var(--cols) - 1) * 12px) / var(--cols) - 1px); min-width: min(340px, 100%); padding: 12px 14px; }
+.bbar .tabs button { font-size: 14px; padding: 4px 10px; }
+.bbar .sp { flex: 1; }
+/* --- conditions window (2024 rules) --- */
+dialog.ref {
+  width: 98vw; max-width: none; max-height: 94vh; padding: 0; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.35);
+}
+dialog.ref::backdrop { background: rgba(0,0,0,.45); }
+dialog.ref .ch { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 6px 16px; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 1; }
+dialog.ref .ch h2 { margin: 0; font-size: 20px; color: var(--accent); flex: 1; }
+dialog.ref .cgrid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 8px 14px 10px;
+  font-family: Verdana, Tahoma, Arial, sans-serif; font-size: 16px; line-height: 1.5;
+}
+@media (max-width: 1300px) { dialog.ref .cgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 800px) { dialog.ref .cgrid { grid-template-columns: 1fr; } }
+dialog.ref .cond { background: var(--er-card); border-top: 5px solid var(--block-rule); border-radius: 6px; padding: 8px 12px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+dialog.ref .cond h3 { margin: 0 0 2px; font-size: 1.2em; color: var(--accent); display: flex; gap: 6px; align-items: center; }
+dialog.ref .cond .what { margin: 0 0 4px; color: var(--muted); font-size: .92em; }
+dialog.ref .cond ul { margin: 0; padding-left: 1.1em; }
+dialog.ref .cond li { margin: 0 0 4px; }
+dialog.ref .cond li b { color: var(--ink); }
+dialog.ref .adv { color: #246127; font-weight: 700; }
+dialog.ref .dis { color: #b3261e; font-weight: 700; }
+dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: .85em; }
+:root[data-theme="dark"] dialog.ref .adv { color: #7fcf83; } :root[data-theme="dark"] dialog.ref .dis { color: #ff8f84; }
+.bnote { max-width: 1600px; margin: 0 auto 12px; white-space: pre-wrap; }
+.sb.missing { color: var(--muted); }
+
+/* --- Easy Read mode (the default); the "Classic Mode" button switches to the original statblocks --- */
+:root {
+  --er-size: 17px; --er-card: #fbf6ea;
+  --c-trait: #6b6258; --c-action: #a3261b; --c-bonus: #a65300; --c-react: #1f5fa8; --c-legend: #6b3fa0;
+}
+:root[data-theme="dark"] { --er-card: #262320; --c-trait: #b8ada0; --c-action: #ef8a78; --c-bonus: #f0a860; --c-react: #7fb0ec; --c-legend: #c3a2ec; }
+#easyBtn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+#sizeCtl { display: flex; gap: 4px; }
+#sizeCtl[hidden] { display: none; }
+.easy .sb {
+  font-family: Verdana, Tahoma, Arial, sans-serif;
+  font-size: var(--er-size); line-height: 1.6; letter-spacing: .05em; word-spacing: .16em;
+  background: var(--er-card); border-top-width: 6px; border-bottom-width: 0; text-align: left;
+  max-width: 44em;
+}
+.easy .sb i, .easy .sb em, .easy .sb p .in { font-style: normal; }
+.easy .sb h2 { font-family: inherit; font-variant: normal; font-size: 1.6em; letter-spacing: 0; }
+.easy .sb .meta { font-style: normal; color: var(--muted); margin: 2px 0 8px; }
+.easy .sb .line b { color: var(--ink); }
+.easy .rule { background: var(--line); height: 1px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr)); gap: 8px; margin: 10px 0; }
+.stat { border: 2px solid var(--line); border-radius: 8px; padding: 4px 8px; text-align: center; background: var(--panel); }
+.stat.wide { grid-column: span 2; }
+.stat .k { display: block; font-size: .85em; font-weight: 700; color: var(--muted); }
+.stat .v { display: block; font-size: 1.55em; font-weight: 700; line-height: 1.25; }
+.stat.wide .v { font-size: 1em; padding-top: .3em; }
+.stat .s { display: block; font-size: .85em; color: var(--muted); }
+.eabil { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center; margin: 8px 0; }
+.eabil div { background: var(--accent-soft); border-radius: 6px; padding: 2px 0; }
+.eabil .k { display: block; font-size: .85em; font-weight: 700; }
+.eabil .m { display: block; font-size: 1.35em; font-weight: 700; line-height: 1.2; }
+.eabil .s { display: block; font-size: .85em; color: var(--muted); }
+.easy .dmnote { margin: 10px 0; }
+.esec { margin: 16px 0 0; padding: 4px 0 2px 12px; border-left: 5px solid var(--sc); }
+.esec h3 { font-family: inherit; font-variant: normal; font-weight: 700; font-size: 1.1em; color: var(--sc); border: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.esec p { margin: 0 0 10px; padding: 3px 6px; border-radius: 4px; }
+.esec p:hover { background: var(--sel); }   /* line focus: the row under the mouse lights up */
+.esec .in { display: block; font-weight: 700; }
+.s-trait { --sc: var(--c-trait); } .s-action { --sc: var(--c-action); } .s-bonus { --sc: var(--c-bonus); }
+.s-react { --sc: var(--c-react); } .s-legend { --sc: var(--c-legend); }
+.lbl { font-weight: 700; }
+.num { font-weight: 700; }
+.dmg {
+  --dc: var(--accent); color: var(--dc); font-weight: 700; white-space: nowrap;
+  padding: 0 .3em; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--dc) 40%, transparent);
+  background: color-mix(in srgb, var(--dc) 13%, transparent);
+}
+.dmg .di { font-size: .85em; margin-right: .2em; }
+.d-acid { --dc: #465e00; } .d-cold { --dc: #0b559e; } .d-fire { --dc: #9d2d09; } .d-force { --dc: #6a3fc0; }
+.d-lightning { --dc: #725000; } .d-necrotic { --dc: #5b2a6e; } .d-poison { --dc: #246127; } .d-psychic { --dc: #97295f; }
+.d-radiant { --dc: #6e5200; } .d-thunder { --dc: #006056; }
+.d-bludgeoning, .d-piercing, .d-slashing { --dc: #55504a; }
+:root[data-theme="dark"] .d-acid { --dc: #b5d65a; } :root[data-theme="dark"] .d-cold { --dc: #7fb8f5; } :root[data-theme="dark"] .d-fire { --dc: #ff8a5c; } :root[data-theme="dark"] .d-force { --dc: #b79cf5; }
+:root[data-theme="dark"] .d-lightning { --dc: #f2cc4a; } :root[data-theme="dark"] .d-necrotic { --dc: #c79ad8; } :root[data-theme="dark"] .d-poison { --dc: #7fcf83; } :root[data-theme="dark"] .d-psychic { --dc: #f08cbd; }
+:root[data-theme="dark"] .d-radiant { --dc: #f5d76e; } :root[data-theme="dark"] .d-thunder { --dc: #5fd0c0; }
+:root[data-theme="dark"] .d-bludgeoning, :root[data-theme="dark"] .d-piercing, :root[data-theme="dark"] .d-slashing { --dc: #c9c0b4; }
+.more { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 6px; font-size: .9em; }
+.more summary { cursor: pointer; color: var(--muted); font-weight: 700; }
+.more .tracker { margin-top: 6px; }
+
+@media (max-width: 760px) {
+  .eabil { grid-template-columns: repeat(3, 1fr); }
+  main { grid-template-columns: 1fr; }
+  #listWrap { border-right: 0; }
+  main.showing #listWrap { display: none; }
+  main:not(.showing) #detail { display: none; }
+  main.fight:not(.showing) #listWrap { display: flex; }
+  .back { display: inline-block; }
+  .abil { grid-template-columns: repeat(3, 1fr); }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Encounter Builder</h1>
+  <input id="q" type="search" placeholder="Search name… (/ to focus)" autocomplete="off">
+  <label class="chk"><input type="checkbox" id="fulltext"> search text</label>
+  <span class="cr-range">CR <select id="crMin"></select>–<select id="crMax"></select></span>
+  <select id="type"><option value="">All types</option></select>
+  <select id="size"><option value="">All sizes</option></select>
+  <select id="source"><option value="">All sources</option></select>
+  <select id="habitat"><option value="">All habitats</option></select>
+  <select id="align"><option value="">All alignments</option></select>
+  <select id="sort">
+    <option value="name">Sort: name</option>
+    <option value="cr">Sort: CR</option>
+    <option value="hp">Sort: HP</option>
+    <option value="ac">Sort: AC</option>
+    <option value="habitat">Sort: habitat</option>
+  </select>
+  <button id="reset" title="Clear filters">Reset</button>
+  <button id="reload" title="Load a different monsters.json">Load file…</button>
+  <button id="encBtn" title="Show the encounter you are building">⚔ Encounter</button>
+  <button id="trackerBtn" title="Open the Combat Tracker (initiative, HP, conditions) in its own window">📋 Tracker</button>
+  <button id="easyBtn" title="Switch to the original statblock layout">Classic Mode</button>
+  <button id="themeBtn"></button>
+  <span id="sizeCtl" hidden><button id="szDown" title="Smaller text">A−</button><button id="szUp" title="Bigger text">A+</button></span>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+
+<div id="loader" hidden>
+  <p>Couldn't read <code>monsters.json</code> automatically. Browsers block that when the page is opened straight from disk.</p>
+  <div id="drop">Drop <b>monsters.json</b> here, or <button id="pick">choose file</button></div>
+  <p style="color:var(--muted);font-size:14px;margin-top:14px">The data is remembered in this browser afterwards. You can also serve the folder (<code>python -m http.server</code>) to load it automatically.</p>
+</div>
+
+<main id="main" hidden>
+  <div id="listWrap">
+    <div id="count"><span id="countTxt"></span><span id="loadedFrom"></span></div>
+    <ul id="list"></ul>
+  </div>
+  <div id="detail"><div class="empty">Select a monster</div></div>
+  <aside id="enc" hidden>
+    <h2>Encounter <button id="encClose" title="Hide panel">✕</button></h2>
+    <label>Session <input id="encSession" placeholder="e.g. Session 12"></label>
+    <label>Players <input id="encPlayers" title="Comma separated; names must exist in column C of CombatTracker.xlsx"></label>
+    <label>Companions <input id="encComp" placeholder="e.g. Sidekick, Hireling"></label>
+    <label>Level <input id="encLevel" type="number" min="1" max="20"></label>
+    <div class="tabs" id="encTabs"></div>
+    <label>Battle name <input id="encTitle"></label>
+    <textarea id="encNotes" placeholder="Tactics / terrain (speaker notes in the deck)"></textarea>
+    <ul id="encList"></ul>
+    <div id="encXp"></div>
+    <div class="enc-actions">
+      <button id="encShow" class="primary" title="Show every statblock of this battle in the main view">▶ Run battle</button>
+      <button id="encBuildBtn" class="primary" hidden title="Make the PowerPoint deck and the combat tracker in a folder you choose">📄 Build files…</button>
+      <button id="encTrackerBtn" hidden title="Make only the combat tracker (Excel) in a folder you choose">📊 Tracker only…</button>
+      <button id="encExport" class="primary" title="Save the encounter as a .json file (to open again later, or in the Combat Tracker)">Export JSON…</button>
+      <button id="encImport" title="Open an exported encounter .json">Open…</button>
+      <button id="encClearB" title="Remove all monsters from this battle">Clear battle</button>
+      <button id="encNew" title="Start over">New</button>
+    </div>
+    <input type="file" id="encFile" accept=".json,application/json" hidden>
+    <div id="encBuild" hidden></div>
+    <p class="hint" id="encHint">Click <b>+</b> in the list or <b>+ Add</b> on a statblock (Shift+click adds 5). Open the exported file in the Combat Tracker with <b>Import encounter</b>. <b>▶ Run battle</b> shows all statblocks of the battle at once for use at the table.</p>
+  </aside>
+</main>
+
+<dialog id="condDlg" class="ref">
+  <div class="ch"><h2>📖 Conditions (2024 rules)</h2><button class="refClose" title="Close (Esc)">✕ Close</button></div>
+  <div class="cgrid"></div>
+</dialog>
+<dialog id="actDlg" class="ref">
+  <div class="ch"><h2>📜 Quick rules (2024)</h2><button class="refClose" title="Close (Esc)">✕ Close</button></div>
+  <div class="cgrid"></div>
+</dialog>
+
+<script>
+const TYPES = ["Aberration","Beast","Celestial","Construct","Dragon","Elemental","Fey","Fiend","Giant","Humanoid","Monstrosity","Ooze","Plant","Undead"];
+const SIZES = ["Tiny","Small","Medium","Large","Huge","Gargantuan"];
+const CRS = ["0","1/8","1/4","1/2",...Array.from({length:30},(_,i)=>String(i+1))];
+const CACHE_KEY = "monsterBrowser.data";   // storage keys keep the app's old name (Monster Browser) so saved data survives the rename
+
+const $ = id => document.getElementById(id);
+let monsters = [];   // [{key, m, crNum, ctype, size, hay, full}]
+let filtered = [];
+let selKey = null;
+
+function crToNum(cr) {
+  if (cr == null) return NaN;
+  const s = String(cr).trim();
+  if (s.includes("/")) { const [a,b] = s.split("/").map(Number); return a/b; }
+  return Number(s);
+}
+// alignment: normalised text, plus groups for the "Any good/neutral/evil" filters
+function normAlign(a) { return String(a || "").trim().toLowerCase() || "(none)"; }
+function alignGroups(a) {
+  const g = [];
+  if (a === "(none)") return g;
+  if (a === "unaligned") return ["unaligned"];
+  if (a.endsWith("good")) g.push("any good"); else if (a.endsWith("evil")) g.push("any evil"); else g.push("any neutral");
+  if (a.startsWith("lawful")) g.push("any lawful"); else if (a.startsWith("chaotic")) g.push("any chaotic");
+  return g;
+}
+const ALIGN_GROUPS = ["any good", "any neutral", "any evil", "any lawful", "any chaotic", "unaligned"];
+const ALIGN_EXACT = ["lawful good","neutral good","chaotic good","lawful neutral","neutral","chaotic neutral","lawful evil","neutral evil","chaotic evil"];
+function creatureType(t) {
+  const low = (t||"").toLowerCase();
+  let best = null, bestIdx = Infinity;
+  for (const ty of TYPES) {
+    const i = low.indexOf(ty.toLowerCase());
+    if (i >= 0 && i < bestIdx) { best = ty; bestIdx = i; }
+  }
+  return best || "Other";
+}
+function creatureSize(t) {
+  const first = (t||"").split(/\s+/)[0];
+  if (/^swarm/i.test(t||"")) return "Swarm";
+  return SIZES.find(s => s.toLowerCase() === first.toLowerCase()) || "Other";
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function ingest(data, from) {
+  monsters = Object.entries(data)
+    .filter(([k,v]) => !k.startsWith("_") && v && typeof v === "object" && v.name)
+    .map(([key, m]) => {
+      const textBits = [
+        ...(m.details||[]).flat(),
+        ...(m.sections||[]).flatMap(s => [s.h, ...(s.items||[]).flat()]),
+        m.languages, m.alignment, m.dmNote
+      ];
+      return {
+        key, m,
+        crNum: crToNum(m.cr),
+        ctype: creatureType(m.type),
+        size: creatureSize(m.type),
+        hpNum: parseInt(m.hp) || 0,
+        acNum: parseInt(m.ac) || 0,
+        hay: (m.name + " " + key).toLowerCase(),
+        al: normAlign(m.alignment),
+        habs: Array.isArray(m.habitat) && m.habitat.length ? m.habitat : [],
+        full: (m.name + " " + key + " " + m.type + " " + textBits.join(" ")).toLowerCase()
+      };
+    });
+  buildFilters();
+  $("loader").hidden = true;
+  $("main").hidden = false;
+  $("loadedFrom").textContent = from;
+  readHash();
+  apply();
+  renderEnc();
+}
+
+function fillSelect(sel, values, counts) {
+  const keep = sel.value;
+  sel.length = 1;
+  for (const v of values) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = counts ? `${v} (${counts[v]})` : v;
+    sel.appendChild(o);
+  }
+  sel.value = values.includes(keep) ? keep : "";
+}
+function buildFilters() {
+  const count = f => monsters.reduce((a,x) => (a[f(x)] = (a[f(x)]||0)+1, a), {});
+  const tc = count(x => x.ctype);
+  fillSelect($("type"), Object.keys(tc).sort(), tc);
+  const zc = count(x => x.size);
+  fillSelect($("size"), [...SIZES, "Swarm", "Other"].filter(s => zc[s]), zc);
+  const sc = count(x => x.m.source || "(none)");
+  fillSelect($("source"), Object.keys(sc).sort(), sc);
+  const hc = {};
+  for (const x of monsters) for (const h of (x.habs.length ? x.habs : ["(none)"])) hc[h] = (hc[h]||0)+1;
+  fillSelect($("habitat"), Object.keys(hc).sort((a,b) => a === "(none)" ? 1 : b === "(none)" ? -1 : a.localeCompare(b)), hc);
+  const ac = {};
+  for (const x of monsters) {
+    ac[x.al] = (ac[x.al]||0) + 1;
+    for (const g of alignGroups(x.al)) if (g !== x.al) ac[g] = (ac[g]||0) + 1;
+  }
+  const exact = [...new Set([...ALIGN_EXACT, ...Object.keys(ac)])].filter(v => ac[v] && !ALIGN_GROUPS.includes(v) && v !== "(none)");
+  fillSelect($("align"), [...ALIGN_GROUPS.filter(v => ac[v]), ...exact, ...(ac["(none)"] ? ["(none)"] : [])], ac);
+  for (const [id, def] of [["crMin","0"],["crMax","30"]]) {
+    const sel = $(id);
+    if (sel.options.length) continue;
+    for (const c of CRS) { const o = document.createElement("option"); o.value = c; o.textContent = c; sel.appendChild(o); }
+    sel.value = def;
+  }
+}
+
+function apply() {
+  const q = $("q").value.trim().toLowerCase();
+  const terms = q.split(/\s+/).filter(Boolean);
+  const full = $("fulltext").checked;
+  const lo = crToNum($("crMin").value), hi = crToNum($("crMax").value);
+  const ty = $("type").value, sz = $("size").value, src = $("source").value, hb = $("habitat").value, al = $("align").value;
+  filtered = monsters.filter(x =>
+    (isNaN(x.crNum) || (x.crNum >= lo && x.crNum <= hi)) &&
+    (!ty || x.ctype === ty) &&
+    (!sz || x.size === sz) &&
+    (!src || (x.m.source || "(none)") === src) &&
+    (!al || x.al === al || alignGroups(x.al).includes(al)) &&
+    (!hb || (x.habs.length ? x.habs.includes(hb) : hb === "(none)")) &&
+    terms.every(t => (full ? x.full : x.hay).includes(t))
+  );
+  const sort = $("sort").value;
+  const byName = (a,b) => a.m.name.localeCompare(b.m.name);
+  const cmp = {
+    name: byName,
+    cr: (a,b) => (a.crNum - b.crNum) || byName(a,b),
+    hp: (a,b) => (b.hpNum - a.hpNum) || byName(a,b),
+    ac: (a,b) => (b.acNum - a.acNum) || byName(a,b),
+    habitat: (a,b) => (a.habs[0]||"zzzz").localeCompare(b.habs[0]||"zzzz") || a.habs.join().localeCompare(b.habs.join()) || (a.crNum - b.crNum) || byName(a,b),
+  }[sort];
+  filtered.sort(cmp);
+  renderList();
+  saveHash();
+}
+
+function renderList() {
+  $("countTxt").textContent = `${filtered.length} of ${monsters.length} monsters`;
+  const ul = $("list");
+  ul.innerHTML = filtered.map(x => `
+    <li data-key="${esc(x.key)}" class="${x.key === selKey ? "sel" : ""}">
+      <span class="nm"><button class="ladd${encCount(x.key) ? " has" : ""}" title="Add to encounter (Shift: +5)">${encCount(x.key) ? "×" + encCount(x.key) : "+"}</button>${esc(x.m.name)}${x.m.ddb ? `<a class="ddb" href="${esc(x.m.ddb)}" target="_blank" rel="noopener" title="Open on D&D Beyond">↗</a>` : ""}</span><span class="cr">CR ${esc(x.m.cr)}</span>
+      <span class="sub">${esc(x.m.type)}${x.al !== "(none)" ? " · " + esc(x.al) : ""}${x.habs.length ? " · " + esc(x.habs.join(", ")) : ""}</span><span class="xp">${x.m.xp != null ? Number(x.m.xp).toLocaleString() + " XP" : ""}</span>
+    </li>`).join("");
+  updateListPins();
+}
+
+function fmtText(t, terms) {
+  let h = esc(t);
+  h = h.replace(/^((?:Melee or Ranged|Melee|Ranged) Attack Roll:)/, "<i>$1</i>")
+       .replace(/((?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:)/g, "<i>$1</i>")
+       .replace(/\b(Hit:|Failure:|Success:|Failure or Success:|First Failure:|Second Failure:|Trigger:|Response:|Hit or Miss:)/g, "<i>$1</i>");
+  return highlight(h, terms);
+}
+function highlight(html, terms) {
+  if (!terms.length) return html;
+  const re = new RegExp("(" + terms.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+  // only replace in text nodes, not inside tags
+  return html.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => tag ? tag : txt.replace(re, "<mark>$1</mark>"));
+}
+
+let pinned = [];   // keys of locked statblocks, shown side by side with the selected one
+
+// header buttons: "+ Add" and the lock while browsing; in the battle view the count and an ✕ to hide a defeated group
+function cardBtns(x, isPin) {
+  if (battleView) return `<button class="defeat" title="All defeated: hide this statblock (bring it back with Show defeated)">✕</button><span class="bn" title="Number in this battle">×${encCount(x.key)}</span>`;
+  return `<button class="add" title="Add to the current battle (Shift+click: +5)">＋ Add${encCount(x.key) ? ` <span class="n">(×${encCount(x.key)})</span>` : ""}</button><button class="pin" title="${isPin ? "Unlock (remove from side-by-side view)" : "Lock: keep this statblock open while browsing"}">${isPin ? "🔒" : "🔓"}</button>`;
+}
+function cardHtml(x, terms, extra = "") {
+  const m = x.m, isPin = pinned.includes(x.key);
+  const abil = [...(m.abilities||"").matchAll(/(STR|DEX|CON|INT|WIS|CHA)\s+(\d+)\s*\(([^)]+)\)/g)];
+  const abilHtml = abil.length === 6
+    ? `<div class="abil">${abil.map(a => `<div><b>${a[1]}</b>${a[2]} (${esc(a[3])})</div>`).join("")}</div>`
+    : `<p class="line">${esc(m.abilities)}</p>`;
+  const line = (label, val) => val != null && val !== "" ? `<p class="line"><b>${esc(label)}</b> ${highlight(esc(val), terms)}</p>` : "";
+  const tr = m.tracker || {};
+  return `
+    <article class="sb${isPin ? " pinned" : ""}" data-key="${esc(x.key)}">
+      <h2>${cardBtns(x, isPin)}${esc(m.name)}${m.ddb ? `<a class="ddb" href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
+      <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""}</div>
+      ${extra}
+      <div class="tags">
+        <span class="tag key" title="Click to copy key">${esc(x.key)}</span>
+        ${m.source ? `<span class="tag">${esc(m.source)}</span>` : ""}
+      </div>
+      <hr class="rule">
+      ${line("AC", m.ac)}
+      ${line("HP", m.hp)}
+      ${line("Speed", m.speed)}
+      ${line("Initiative", m.init)}
+      ${line("Habitat", x.habs.join(", "))}
+      <hr class="rule">
+      ${abilHtml}
+      <hr class="rule">
+      ${(m.details||[]).map(([l,v]) => line(l, v)).join("")}
+      ${line("Languages", m.languages)}
+      <p class="line xpv"><b>CR</b> ${esc(m.cr)} (XP ${m.xp != null ? Number(m.xp).toLocaleString() : "?"})</p>
+      ${(m.sections||[]).map(s => `
+        <h3>${esc(s.h)}</h3>
+        ${(s.items||[]).map(([n,t]) => `<p>${n ? `<span class="in">${highlight(esc(n), terms)}.</span> ` : ""}${fmtText(t, terms)}</p>`).join("")}
+      `).join("")}
+      ${m.dmNote ? `<div class="dmnote"><b>DM note:</b> ${esc(m.dmNote)}</div>` : ""}
+      <div class="tracker">Tracker${m.trackerName ? ` (${esc(m.trackerName)})` : ""}: AC ${esc(tr.ac ?? "–")} · HP ${esc(tr.hp ?? "–")} · DC ${esc(tr.dc ?? "–")}${tr.note ? " · " + esc(tr.note) : ""}</div>
+    </article>`;
+}
+
+// ===================== Easy Read mode =====================
+const EASY_KEY = "monsterBrowser.easy", SIZE_KEY = "monsterBrowser.easySize";
+let easy = true, easySize = 17;
+try { easy = localStorage.getItem(EASY_KEY) !== "0"; easySize = +localStorage.getItem(SIZE_KEY) || 17; } catch {}
+const moreOpen = new Set();    // monsters whose "More info" is unfolded
+const SEC = [[/legendary/i, "legend", "★"], [/bonus/i, "bonus", "⚡"], [/reaction/i, "react", "↺"], [/action/i, "action", "⚔"], [/trait/i, "trait", "◆"]];
+const KEEP_DETAIL = /saving|resist|immun|vulnerab|condition/i;   // shown up front; the rest folds away
+const DMG = "Acid|Bludgeoning|Cold|Fire|Force|Lightning|Necrotic|Piercing|Poison|Psychic|Radiant|Slashing|Thunder";
+// every damage type gets its own colour and icon, so "Cold" and "Poison" stand out at a glance
+const DMG_ICON = { Acid: "🧪", Bludgeoning: "🔨", Cold: "❄️", Fire: "🔥", Force: "✴️", Lightning: "⚡", Necrotic: "💀",
+  Piercing: "🏹", Poison: "☠️", Psychic: "🧠", Radiant: "☀️", Slashing: "🗡️", Thunder: "💥" };
+const DMG_RE = new RegExp(`\\b(${DMG})\\b`, "g");   // capitalised only, so "breathes fire" stays plain and "Poisoned" is not touched
+const dmgChips = h => h.replace(DMG_RE, t => `<span class="dmg d-${t.toLowerCase()}"><span class="di" aria-hidden="true">${DMG_ICON[t]}</span>${t}</span>`);
+// "15 (natural armor)" -> ["15", "(natural armor)"]
+const lead = v => { const s = String(v ?? ""); const mm = s.match(/^\s*([+−-]?\d+)\s*(.*)$/); return mm ? [mm[1], mm[2]] : [s, ""]; };
+
+function fmtEasy(t, terms) {
+  let h = esc(t);
+  h = dmgChips(h);
+  h = h.replace(/\d+ \((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)/g, '<b class="num">$1</b>');   // dice only, no average
+  h = h.replace(/\bDC (\d+)/g, '<b class="num">DC $1</b>');
+  h = h.replace(/(^|[\s(])([+−-]\d+)(?=[\s,).]|$)/g, '$1<b class="num">$2</b>');
+  h = h.replace(/((?:Melee or Ranged|Melee|Ranged) Attack Roll:|(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:)/g, '<b class="lbl">$1</b>');
+  // each outcome starts on its own line
+  h = h.replace(/\b(Hit or Miss:|Hit:|Failure or Success:|First Failure:|Second Failure:|Failure:|Success:|Trigger:|Response:)/g,
+    (m, l, off) => (off ? "<br>" : "") + `<b class="lbl">${l}</b>`);
+  return highlight(h, terms);
+}
+function easyCardHtml(x, terms, extra = "") {
+  const m = x.m, isPin = pinned.includes(x.key), tr = m.tracker || {};
+  const line = (label, val) => val != null && val !== "" ? `<p class="line"><b>${esc(label)}</b> ${highlight(dmgChips(esc(val)), terms)}</p>` : "";
+  const abil = [...(m.abilities||"").matchAll(/(STR|DEX|CON|INT|WIS|CHA)\s+(\d+)\s*\(([^)]+)\)/g)];
+  const abilHtml = abil.length === 6
+    ? `<div class="eabil">${abil.map(a => `<div><span class="k">${a[1]}</span><span class="m">${esc(a[3])}</span><span class="s">${a[2]}</span></div>`).join("")}</div>`
+    : `<p class="line">${esc(m.abilities)}</p>`;
+  // pull the numbers needed every turn into the top strip
+  const all = (m.sections||[]).flatMap(s => (s.items||[]).map(i => i[1] || "")).join(" ");
+  const uniq = re => [...new Set([...all.matchAll(re)].map(a => a[1] || a[2]))];
+  // 2024 wording "Attack Roll: +5" and 2014 wording "+5 to hit"
+  const hits = uniq(/Attack Roll:\s*([+−-]?\d+)|([+−-]\d+)\s+to hit/gi).sort((a, b) => parseInt(b) - parseInt(a)).slice(0, 3);
+  const dcs = tr.dc != null && tr.dc !== "" ? [String(tr.dc)] : uniq(/\bDC (\d+)/g).sort((a, b) => b - a).slice(0, 3);
+  const stat = (k, v, wide) => {
+    if (v == null || v === "") return "";
+    const [big, small] = wide ? [v, ""] : lead(v);
+    return `<div class="stat${wide ? " wide" : ""}"><span class="k">${k}</span><span class="v">${highlight(esc(big), terms)}</span>${small ? `<span class="s">${esc(small)}</span>` : ""}</div>`;
+  };
+  const dets = m.details || [];
+  const keep = dets.filter(([l]) => KEEP_DETAIL.test(l)), rest = dets.filter(([l]) => !KEEP_DETAIL.test(l));
+  const secs = (m.sections||[]).map(s => {
+    const [, cls, icon] = SEC.find(([re]) => re.test(s.h)) || [null, "trait", "◆"];
+    return `<section class="esec s-${cls}">
+      <h3><span aria-hidden="true">${icon}</span>${esc(s.h)}</h3>
+      ${(s.items||[]).map(([n, t]) => `<p>${n ? `<span class="in">${highlight(esc(n).replace(/\((Recharge \d(?:\s*[–-]\s*\d)?)\)/i, "($1 on a 1d6)"), terms)}</span>` : ""}${fmtEasy(t, terms)}</p>`).join("")}
+    </section>`;
+  }).join("");
+  return `
+    <article class="sb${isPin ? " pinned" : ""}" data-key="${esc(x.key)}">
+      <h2>${cardBtns(x, isPin)}${esc(m.name)}${m.ddb ? `<a class="ddb" href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
+      <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""}<span class="xpv"> · CR ${esc(m.cr)}${m.xp != null ? ` (${Number(m.xp).toLocaleString()} XP)` : ""}</span></div>
+      ${extra}
+      <div class="stats">
+        ${stat("AC", m.ac)}${stat("HP", lead(m.hp)[0])}${stat("To hit", hits.join(" / "))}${stat("Save DC", dcs.join(" / "))}${stat("Initiative", lead(m.init)[0])}${stat("Speed", m.speed, true)}
+      </div>
+      ${abilHtml}
+      ${keep.map(([l, v]) => line(l, v)).join("")}
+      ${m.dmNote ? `<div class="dmnote"><b>Tactics:</b> ${esc(m.dmNote)}</div>` : ""}
+      ${secs}
+      <details class="more"${moreOpen.has(x.key) ? " open" : ""}>
+        <summary>More info (skills, senses, languages…)</summary>
+        <div class="tags">
+          <span class="tag key" title="Click to copy key">${esc(x.key)}</span>
+          ${m.source ? `<span class="tag">${esc(m.source)}</span>` : ""}
+        </div>
+        ${rest.map(([l, v]) => line(l, v)).join("")}
+        ${line("Languages", m.languages)}
+        ${line("Habitat", x.habs.join(", "))}
+        <div class="tracker">Tracker${m.trackerName ? ` (${esc(m.trackerName)})` : ""}: AC ${esc(tr.ac ?? "–")} · HP ${esc(tr.hp ?? "–")} · DC ${esc(tr.dc ?? "–")}${tr.note ? " · " + esc(tr.note) : ""}</div>
+      </details>
+    </article>`;
+}
+function applyEasy() {
+  document.body.classList.toggle("easy", easy);
+  document.body.style.setProperty("--er-size", easySize + "px");
+  $("easyBtn").classList.toggle("on", !easy);
+  $("sizeCtl").hidden = !easy;
+  try { localStorage.setItem(EASY_KEY, easy ? "1" : "0"); localStorage.setItem(SIZE_KEY, easySize); } catch {}
+}
+function themeLabel() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("themeBtn").textContent = dark ? "☀️ Light" : "🌙 Dark";
+  $("themeBtn").title = dark ? "Switch to light mode" : "Switch to dark mode";
+}
+$("themeBtn").onclick = () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); themeLabel(); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeLabel);
+themeLabel();
+$("easyBtn").onclick = () => { easy = !easy; applyEasy(); renderDetail(selKey, true); };
+$("szDown").onclick = () => { easySize = Math.max(13, easySize - 1); applyEasy(); };
+$("szUp").onclick = () => { easySize = Math.min(28, easySize + 1); applyEasy(); };
+applyEasy();
+
+function updateListPins() {
+  document.querySelectorAll("#list li").forEach(li => li.classList.toggle("locked", pinned.includes(li.dataset.key)));
+}
+function togglePin(key) {
+  const i = pinned.indexOf(key);
+  if (i >= 0) pinned.splice(i, 1); else pinned.push(key);
+  updateListPins(); renderDetail(selKey, true); saveHash();
+}
+
+let battleView = false, listHidden = false;   // battle view: all statblocks of the current battle in the main area
+let headHidden = false;   // battle view can also hide the top menu (search and filters)
+try { listHidden = localStorage.getItem("monsterBrowser.hideList") === "1"; headHidden = localStorage.getItem("monsterBrowser.hideHead") === "1"; } catch {}
+
+function renderDetail(key, keepScroll) {
+  const d = $("detail");
+  $("main").classList.toggle("fight", battleView && listHidden);
+  document.body.classList.toggle("nohead", battleView && headHidden);
+  $("encShow").textContent = battleView ? "✕ Close battle" : "▶ Run battle";
+  if (battleView) { renderBattle(keepScroll); return; }
+  const shown = pinned.filter(k => monsters.some(x => x.key === k));
+  const sel = monsters.find(x => x.key === key);
+  if (sel && !shown.includes(key)) shown.push(key);   // newest card goes last, next to the locked ones
+  if (!shown.length) { d.innerHTML = `<div class="empty">Select a monster</div>`; $("main").classList.remove("showing"); return; }
+  const terms = $("fulltext").checked ? $("q").value.trim().split(/\s+/).filter(Boolean) : [];
+  const nPin = pinned.length;
+  const keepTop = d.scrollTop;
+  d.innerHTML = `
+    <button class="back" id="back">← List</button>
+    ${nPin ? `<div class="pinbar">🔒 ${nPin} locked <button id="unlockAll">Unlock all</button></div>` : ""}
+    <div class="cards${shown.length > 1 ? " multi" : ""}">${shown.map(k => (easy ? easyCardHtml : cardHtml)(monsters.find(x => x.key === k), terms)).join("")}</div>`;
+  d.scrollTop = keepScroll ? keepTop : 0;
+  $("main").classList.add("showing");
+  $("back").onclick = () => { $("main").classList.remove("showing"); };
+  const ua = $("unlockAll"); if (ua) ua.onclick = () => { pinned = []; updateListPins(); renderDetail(selKey, true); saveHash(); };
+  wireCards(d);
+}
+
+// --- battle view (HP is tracked in the combat tracker, not here)
+function renderBattle(keepScroll) {
+  const d = $("detail"), b = curB(), keepTop = d.scrollTop;
+  const terms = $("fulltext").checked ? $("q").value.trim().split(/\s+/).filter(Boolean) : [];
+  const cnt = bt => bt.monsters.reduce((s, m) => s + m.count, 0);
+  const gone = new Set(b.defeated || []), live = b.monsters.filter(e => !gone.has(e.id));
+  const nGone = b.monsters.length - live.length;
+  const cards = live.map(e => {
+    const x = byKey(e.id);
+    if (!x) return `<div class="sb missing"><h2>${esc(e.id)}</h2><p>Not in the loaded monsters.json.</p></div>`;
+    return (easy ? easyCardHtml : cardHtml)(x, terms);   // how many of each is in the combat tracker
+  }).join("");
+  d.innerHTML = `
+    <button class="back" id="back">← List</button>
+    <div class="bbar">
+      <span class="tabs">${enc.battles.map((bt, i) => `<button data-bi="${i}" class="${bt === b ? "on" : ""}">⚔ ${esc(bt.title)} (${cnt(bt)})</button>`).join("")}</span>
+      <span class="sp"></span>
+      ${nGone ? `<button id="bvDefeated" title="Bring back the statblocks hidden with ✕">↺ Show defeated (${nGone})</button>` : ""}
+      <button id="bvCond" title="What every condition does: Grappled, Prone, Restrained… (C)">📖 Conditions</button>
+      <button id="bvAct" title="Rules for Grapple, Help, Cover, Concentration, Spellcasting, Falling, DCs… (R)">📜 Quick rules</button>
+      <button id="bvList" class="${listHidden ? "off" : ""}" title="${listHidden ? "Bring back the monster library (L)" : "Hide the monster library to give the statblocks the whole width (L)"}">${listHidden ? "📚 Show library" : "Hide library"}</button>
+      <button id="bvEnc" title="Show or hide the encounter panel">⚔ Encounter</button>
+      <button id="bvTrk" title="Open the Combat Tracker (initiative, HP, conditions) in its own window">📋 Tracker</button>
+      <button id="bvHead" class="${headHidden ? "off" : ""}" title="${headHidden ? "Bring back the top menu (M)" : "Hide the top menu with search and filters (M)"}">${headHidden ? "☰ Show menu" : "Hide menu"}</button>
+      <button id="bvExit" title="Back to browsing (Esc)">✕ Close battle</button>
+    </div>
+    ${b.notes ? `<div class="dmnote bnote"><b>Notes:</b> ${esc(b.notes)}</div>` : ""}
+    <div class="cards battle${live.length > 1 ? " multi" : ""}" style="--cols:${Math.max(1, Math.min(4, live.length))}">${cards || `<div class="empty">${nGone ? "All enemies defeated! 🎉" : "No monsters in this battle yet. Add some with + in the list."}</div>`}</div>`;
+  d.scrollTop = keepScroll ? keepTop : 0;
+  $("main").classList.add("showing");
+  $("back").onclick = () => { $("main").classList.remove("showing"); };
+  d.querySelectorAll(".bbar [data-bi]").forEach(t => t.onclick = () => { enc.cur = +t.dataset.bi; encChanged(); renderDetail(selKey); });
+  $("bvList").onclick = toggleLibrary;
+  $("bvCond").onclick = showConditions;
+  $("bvAct").onclick = showActions;
+  $("bvHead").onclick = toggleHead;
+  $("bvEnc").onclick = () => showEnc($("enc").hidden);
+  $("bvTrk").onclick = openTracker;
+  $("bvExit").onclick = () => setBattleView(false);
+  const sd = $("bvDefeated"); if (sd) sd.onclick = () => { b.defeated = []; encSave(); renderDetail(selKey, true); };
+  d.querySelectorAll("article.sb .defeat").forEach(btn => btn.onclick = () => {
+    b.defeated = [...new Set([...(b.defeated || []), btn.closest("article.sb").dataset.key])]; encSave(); renderDetail(selKey, true);
+  });
+  wireCards(d);
+}
+// --- Combat Tracker (combat-tracker.html) in its own window
+function openTracker() {
+  if (app) app.open_tracker().then(r => { if (r && r.error) alert(r.error); });
+  else window.open("combat-tracker.html", "combatTracker");
+}
+function toggleLibrary() {
+  listHidden = !listHidden;
+  try { localStorage.setItem("monsterBrowser.hideList", listHidden ? "1" : ""); } catch {}
+  renderDetail(selKey, true);
+}
+function toggleHead() {
+  headHidden = !headHidden;
+  try { localStorage.setItem("monsterBrowser.hideHead", headHidden ? "1" : ""); } catch {}
+  renderDetail(selKey, true);
+}
+function setBattleView(on) {
+  battleView = on;
+  renderDetail(selKey);
+  saveHash();
+}
+
+function wireCards(d) {
+  d.querySelectorAll("article.sb").forEach(card => {
+    const k = card.dataset.key;
+    const pin = card.querySelector(".pin"), add = card.querySelector(".add");
+    if (pin) pin.onclick = () => togglePin(k);
+    if (add) add.onclick = e => encAdd(k, e.shiftKey ? 5 : 1);
+    const more = card.querySelector("details.more");
+    if (more) more.ontoggle = () => more.open ? moreOpen.add(k) : moreOpen.delete(k);
+    const tag = card.querySelector(".tag.key");
+    tag.onclick = e => {
+      navigator.clipboard?.writeText(k).then(() => {
+        const el = e.target, old = el.textContent; el.textContent = "copied!";
+        setTimeout(() => el.textContent = old, 900);
+      });
+    };
+  });
+}
+
+function select(key, scroll) {
+  selKey = key;
+  battleView = false;
+  document.querySelectorAll("#list li.sel").forEach(li => li.classList.remove("sel"));
+  const li = document.querySelector(`#list li[data-key="${CSS.escape(key)}"]`);
+  if (li) { li.classList.add("sel"); if (scroll) li.scrollIntoView({block: "nearest"}); }
+  renderDetail(key);
+  saveHash();
+}
+
+// --- URL hash keeps the selected monster + filters across reloads
+function saveHash() {
+  const p = new URLSearchParams();
+  if (selKey) p.set("m", selKey);
+  if (pinned.length) p.set("pin", pinned.join(","));
+  if (battleView) p.set("bv", "1");
+  for (const id of ["q","type","size","source","habitat","align"]) if ($(id).value) p.set(id, $(id).value);
+  if ($("crMin").value !== "0") p.set("crMin", $("crMin").value);
+  if ($("crMax").value !== "30") p.set("crMax", $("crMax").value);
+  if ($("sort").value !== "name") p.set("sort", $("sort").value);
+  if ($("fulltext").checked) p.set("full", "1");
+  history.replaceState(null, "", "#" + p.toString());
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  for (const id of ["q","type","size","source","habitat","align","crMin","crMax","sort"]) if (p.has(id)) $(id).value = p.get(id);
+  $("fulltext").checked = p.get("full") === "1";
+  if (p.has("pin")) pinned = p.get("pin").split(",").filter(Boolean);
+  battleView = p.get("bv") === "1";
+  if (p.has("m")) selKey = p.get("m");
+  if (selKey && !battleView) setTimeout(() => select(selKey, true));
+  else if (battleView || pinned.length) setTimeout(() => renderDetail(selKey));
+}
+
+// --- events
+let tmr;
+$("q").addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(apply, 80); });
+for (const id of ["fulltext","crMin","crMax","type","size","source","habitat","align","sort"]) $(id).addEventListener("change", () => { apply(); if (selKey) renderDetail(selKey); });
+$("reset").onclick = () => {
+  $("q").value = ""; $("type").value = ""; $("size").value = ""; $("source").value = ""; $("habitat").value = ""; $("align").value = "";
+  $("crMin").value = "0"; $("crMax").value = "30"; $("sort").value = "name"; $("fulltext").checked = false;
+  apply();
+};
+$("list").addEventListener("click", e => { if (e.target.closest("a.ddb")) return;
+  const ad = e.target.closest(".ladd"); if (ad) { e.stopPropagation(); encAdd(ad.closest("li").dataset.key, e.shiftKey ? 5 : 1); return; } const li = e.target.closest("li"); if (li) select(li.dataset.key); });
+// true while the user is typing in a field, so shortcuts don't steal "/" or the arrow keys
+const typing = el => !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+// --- conditions window: what each condition does (2024 Player's Handbook / SRD 5.2)
+const CONDITIONS = [
+  ["Blinded", "🙈", "Can't see.", [
+    "<b>Can't see:</b> automatically fails any ability check that needs sight.",
+    "<b>Attacks:</b> attack rolls against it have Advantage; its own attack rolls have Disadvantage."]],
+  ["Charmed", "💕", "Under someone's spell.", [
+    "<b>Can't harm the charmer:</b> can't attack the charmer or target them with damaging abilities or magic.",
+    "<b>Social:</b> the charmer has Advantage on ability checks to interact socially with it."]],
+  ["Deafened", "🙉", "Can't hear.", [
+    "<b>Can't hear:</b> automatically fails any ability check that needs hearing."]],
+  ["Exhaustion", "😩", "Stacks in levels 1–6.", [
+    "<b>d20 Tests:</b> every ability check, attack roll and saving throw is reduced by <b>2 × level</b>.",
+    "<b>Speed:</b> reduced by <b>5 ft × level</b>.",
+    "<b>Level 6:</b> the creature dies.",
+    "<b>Recovery:</b> a Long Rest removes 1 level."]],
+  ["Frightened", "😱", "Scared of a source.", [
+    "<b>Ability checks and attacks:</b> Disadvantage while the source of fear is in line of sight.",
+    "<b>Can't approach:</b> can't willingly move closer to the source of fear."]],
+  ["Grappled", "🤼", "Held by someone.", [
+    "<b>Speed 0:</b> can't be increased.",
+    "<b>Attacks:</b> Disadvantage against anyone but the grappler.",
+    "<b>Movable:</b> grappler can drag or carry it; each foot costs 1 extra (not if it is Tiny or 2+ sizes smaller).",
+    "<b>Escape:</b> action, Str (Athletics) or Dex (Acrobatics) vs DC 8 + grappler's Str mod + PB.",
+    "<b>Ends:</b> grappler is Incapacitated, or out of reach."]],
+  ["Incapacitated", "💫", "Can't act.", [
+    "<b>Inactive:</b> can't take any action, Bonus Action or Reaction.",
+    "<b>No Concentration:</b> its Concentration is broken.",
+    "<b>Speechless:</b> can't speak.",
+    "<b>Surprised:</b> if Incapacitated when rolling Initiative, it rolls with Disadvantage."]],
+  ["Invisible", "👻", "Can't be seen.", [
+    "<b>Surprise:</b> Advantage on its Initiative roll.",
+    "<b>Concealed:</b> not affected by effects that need the target to be seen (unless the creator can somehow see it). Worn and carried gear is hidden too.",
+    "<b>Attacks:</b> attack rolls against it have Disadvantage; its own attack rolls have Advantage. Doesn't apply against a creature that can see it."]],
+  ["Paralyzed", "🧊", "Frozen in place.", [
+    "<b>Incapacitated:</b> no actions, Bonus Actions or Reactions; can't speak.",
+    "<b>Speed 0:</b> and it can't increase.",
+    "<b>Saves:</b> automatically fails Strength and Dexterity saving throws.",
+    "<b>Attacks:</b> attack rolls against it have Advantage.",
+    "<b>Automatic Critical Hits:</b> any hit from an attacker within 5 ft is a Critical Hit."]],
+  ["Petrified", "🗿", "Turned to stone.", [
+    "<b>Stone:</b> it and its nonmagical gear. Weight × 10, stops aging.",
+    "<b>Incapacitated:</b> no actions, Bonus Actions, Reactions or speech.",
+    "<b>Speed 0:</b> can't be increased.",
+    "<b>Attacks against it:</b> Advantage.",
+    "<b>Saves:</b> auto-fails Str and Dex.",
+    "<b>Defences:</b> Resistance to all damage; immune to Poisoned."]],
+  ["Poisoned", "🤢", "Sick from poison.", [
+    "<b>Ability checks and attacks:</b> Disadvantage on attack rolls and ability checks."]],
+  ["Prone", "🛌", "Lying on the ground.", [
+    "<b>Movement:</b> can only crawl, unless it stands up. Standing costs half its Speed (not possible with Speed 0).",
+    "<b>Its attacks:</b> Disadvantage on attack rolls.",
+    "<b>Attacks against it:</b> Advantage if the attacker is within 5 ft, otherwise Disadvantage."]],
+  ["Restrained", "⛓️", "Tied up or stuck.", [
+    "<b>Speed 0:</b> and it can't increase.",
+    "<b>Attacks:</b> attack rolls against it have Advantage; its own attack rolls have Disadvantage.",
+    "<b>Saves:</b> Disadvantage on Dexterity saving throws."]],
+  ["Stunned", "😵", "Reeling.", [
+    "<b>Incapacitated:</b> no actions, Bonus Actions or Reactions; can't speak.",
+    "<b>Saves:</b> automatically fails Strength and Dexterity saving throws.",
+    "<b>Attacks:</b> attack rolls against it have Advantage."]],
+  ["Unconscious", "💤", "Knocked out.", [
+    "<b>Inert:</b> Incapacitated and Prone; drops what it holds. Still Prone on waking.",
+    "<b>Speed 0:</b> can't be increased.",
+    "<b>Attacks against it:</b> Advantage.",
+    "<b>Saves:</b> auto-fails Str and Dex.",
+    "<b>Auto Crit:</b> any hit from within 5 ft.",
+    "<b>Unaware:</b> of its surroundings."]],
+];
+// shown in this order (5 per row on wide screens), not alphabetically: most common first
+const COND_ORDER = ["Grappled", "Prone", "Poisoned", "Frightened", "Invisible",
+  "Restrained", "Incapacitated", "Stunned", "Paralyzed", "Unconscious",
+  "Blinded", "Deafened", "Charmed", "Petrified", "Exhaustion"];
+CONDITIONS.sort((a, b) => COND_ORDER.indexOf(a[0]) - COND_ORDER.indexOf(b[0]));
+// --- quick rules window: common rules the table looks up mid-fight (2024 Player's Handbook / SRD 5.2,
+// plus two optional rules from Tasha's and Xanathar's, marked as such)
+const ACTIONS = [   // 3 rows of 5; scrolling is fine here (unlike the statblocks)
+  ["Grapple", "🤼", "Unarmed Strike option; replaces one attack.", [
+    "<b>Target:</b> no more than one size larger than you, within reach. You need a free hand.",
+    "<b>Save:</b> it picks a Str or Dex save against DC 8 + your Str mod + Proficiency Bonus. Fail: Grappled.",
+    "<b>Extra Attack:</b> it replaces one attack, so you can grapple and still attack.",
+    "<b>Let go:</b> at any time, no action needed.",
+    "<b>Willing creature:</b> a creature or player can choose to fail the save."]],
+  ["Moving grappled", "🚶", "Dragging or carrying a grappled creature.", [
+    "<b>Cost:</b> every foot you move costs 1 extra foot, unless it is Tiny or two or more sizes smaller than you.",
+    "<b>It comes along:</b> its Speed is 0, so it moves only when you move it.",
+    "<b>No opportunity attacks for it:</b> being moved by you doesn't use its own movement. You provoke as normal.",
+    "<b>Pulled apart:</b> if something pushes either of you out of reach, the grapple ends."]],
+  ["Shove", "💪", "Unarmed Strike option; replaces one attack.", [
+    "<b>Target:</b> no more than one size larger than you, within reach.",
+    "<b>Save:</b> it picks a Str or Dex save against DC 8 + your Str mod + Proficiency Bonus.",
+    "<b>On a fail:</b> push it 5 ft away, or knock it Prone.",
+    "<b>Combo:</b> grapple, then shove Prone. With Speed 0 it can't stand up, and attacks from within 5 ft have Advantage."]],
+  ["Help", "🤝", "Action: give an ally Advantage.", [
+    "<b>Ability check:</b> pick one of your skill or tool proficiencies. One ally gets Advantage on their next check with it.",
+    "<b>Attack:</b> distract an enemy within 5 ft of you. The next attack roll by one of your allies against it has Advantage.",
+    "<b>Expires:</b> at the start of your next turn, if not used.",
+    "<b>DM's call:</b> you must be close enough to help, and the help must make sense."]],
+  ["Ready an Action", "⏳", "Act later, on someone else's turn.", [
+    "<b>Take it:</b> pick a trigger you can perceive, and an action or a move.",
+    "<b>Trigger:</b> use your Reaction, or let it pass. Gone at your next turn.",
+    "<b>One attack only:</b> Extra Attack works only on your turn.",
+    "<b>Spell:</b> one-action spells only. Cast it now (slot spent) and hold it with Concentration.",
+    "<b>Costs:</b> ends your other Concentration. If Concentration breaks or no trigger comes, the spell is wasted."]],
+  ["Surprise", "😲", "When combat starts unexpectedly.", [
+    "<b>Surprised:</b> Disadvantage on the Initiative roll. Nothing else: no lost turn, and Reactions work as normal.",
+    "<b>Who:</b> the DM decides, for example in an ambush.",
+    "<b>Invisible:</b> Advantage on Initiative. <b>Incapacitated:</b> Disadvantage.",
+    "<b>Same Initiative</b> (Houserule): highest Dexterity goes first. Same Dexterity: both roll a d20 with no modifier, highest goes first."]],
+  ["Cover", "🧱", "Only the best cover counts; they don't stack.", [
+    "<b>Half cover:</b> +2 AC and Dex saves. A low wall, furniture, or another creature in the way.",
+    "<b>Three-quarters:</b> +5 AC and Dex saves. A portcullis, an arrow slit, a thick tree trunk.",
+    "<b>Total cover:</b> can't be targeted directly by attacks or spells. Some area effects still reach around it.",
+    "<b>Hiding:</b> needs three-quarters or total cover (or Heavily Obscured), out of every enemy's line of sight."]],
+  ["Seeing & light", "👁️", "Darkness, fog, and what you can't see.", [
+    "<b>Lightly Obscured</b> (dim light, patchy fog): Disadvantage on Wisdom (Perception) checks that rely on sight.",
+    "<b>Heavily Obscured</b> (darkness, thick fog): Blinded when trying to see into it.",
+    "<b>Darkvision:</b> in range, dim light counts as bright and darkness as dim. Perception in darkness still has Disadvantage.",
+    "<b>Can't see the target:</b> Disadvantage. <b>It can't see you:</b> Advantage. Hidden target: guess where; wrong place misses."]],
+  ["Concentration", "🧠", "Keeping a spell going.", [
+    "<b>Damage:</b> Con save, DC 10 or half the damage (round down), max DC 30. One save for each source of damage.",
+    "<b>Example:</b> 26 damage gives DC 13. Two hits of 6 damage give two DC 10 saves.",
+    "<b>Ends:</b> if you cast another Concentration spell, are Incapacitated, or die. You can drop it any time, no action.",
+    "<b>One at a time:</b> only one Concentration spell per caster."]],
+  ["Casting limits", "✨", "What a caster can and can't do.", [
+    "<b>One spell slot per turn.</b> Cantrips are free, and Shield on an enemy's turn is a different turn.",
+    "<b>Verbal:</b> no spell if you can't speak (gagged, Silence).",
+    "<b>Somatic:</b> needs a free hand. <b>Material:</b> a pouch or focus replaces it, unless it has a cost. One hand can do both.",
+    "<b>Armor:</b> no spells in armor you lack training for.",
+    "<b>Target:</b> needs a clear path; total cover blocks it."]],
+  ["Jumping", "🦘", "Each foot jumped costs a foot of movement.", [
+    "<b>Long jump:</b> up to your Strength score in feet, after moving at least 10 ft on foot. Standing still: half.",
+    "<b>High jump:</b> 3 + Str mod feet (min 0), after moving at least 10 ft. Standing still: half.",
+    "<b>Example:</b> Str 16 gives a 16 ft long jump (8 standing) and a 6 ft high jump (3 standing).",
+    "<b>Landing:</b> in Difficult Terrain, a DC 10 Dexterity (Acrobatics) check or land Prone."]],
+  ["Falling", "🪂", "Damage from a fall.", [
+    "<b>Damage:</b> 1d6 Bludgeoning per 10 ft, max 20d6. Prone unless no damage.",
+    "<b>Into water:</b> Reaction, DC 15 Athletics or Acrobatics check: half damage.",
+    "<b>Flyers:</b> fall if Prone or at Speed 0, unless they can hover.",
+    "<b>Onto a creature</b> (Tasha's): DC 15 Dex save, or the damage is split and it falls Prone (not if 2+ sizes larger).",
+    "<b>Long falls</b> (Xanathar's): 500 ft at once, then 500 ft per round."]],
+  ["Climbing", "🧗", "Also covers swimming.", [
+    "<b>Cost:</b> every foot costs 1 extra foot (2 extra in Difficult Terrain).",
+    "<b>Climb or Swim Speed:</b> no extra cost.",
+    "<b>Hard climbs:</b> the DM can ask for a Strength (Athletics) check, for example on slippery walls or with few handholds.",
+    "<b>Fail or knocked off:</b> see Falling."]],
+  ["Stabilizing", "❤️‍🩹", "Someone at 0 HP who is dying.", [
+    "<b>Medicine:</b> Help action, DC 10 check.",
+    "<b>Healer's Kit:</b> Utilize action, one use, no check. <b>Spare the Dying:</b> cantrip, Action.",
+    "<b>Stable:</b> no death saves; Unconscious at 0 HP. 1 HP after 1d4 hours. Damage restarts the saves.",
+    "<b>Death saves:</b> DC 10 each turn. 3 successes stable, 3 failures dead. 1 = two failures, 20 = 1 HP.",
+    "<b>Hit at 0 HP:</b> 1 failure, 2 on a Crit. Damage ≥ HP max kills outright."]],
+  ["DCs & improvised damage", "🎯", "For checks and hazards the rules don't cover.", [
+    "<b>DC:</b> Very easy 5, Easy 10, Medium 15, Hard 20, Very hard 25, Nearly impossible 30.",
+    "<b>1d10:</b> hot coals, falling bookcase, poison needle. <b>2d10:</b> lightning strike, stumbling into a fire pit.",
+    "<b>4d10:</b> rubble in a collapsing tunnel, vat of acid. <b>10d10:</b> crushing walls, whirling blades, wading through lava.",
+    "<b>18d10:</b> submerged in lava, crashing flying fortress. <b>24d10:</b> vortex of fire, jaws of a moon-sized monster."]],
+];
+// both windows: built the first time they open; Advantage and Disadvantage get a colour and an arrow (▲ ▼)
+function refCards(list) {
+  return list.map(([n, icon, what, lines]) => `<div class="cond"><h3><span aria-hidden="true">${icon}</span>${n}</h3><p class="what">${what}</p><ul>${
+    lines.map(l => `<li>${l.replace(/\bDisadvantage\b/g, '<span class="dis"><span aria-hidden="true">▼</span>Disadvantage</span>').replace(/\b(?<!>)Advantage\b/g, '<span class="adv"><span aria-hidden="true">▲</span>Advantage</span>')}</li>`).join("")}</ul></div>`).join("");
+}
+function showConditions() {
+  const g = $("condDlg").querySelector(".cgrid");
+  if (!g.innerHTML) g.innerHTML = refCards(CONDITIONS);
+  $("condDlg").showModal();
+}
+function showActions() {
+  const g = $("actDlg").querySelector(".cgrid");
+  if (!g.innerHTML) g.innerHTML = refCards(ACTIONS);
+  $("actDlg").showModal();
+}
+document.querySelectorAll("dialog.ref").forEach(dlg => {
+  dlg.querySelector(".refClose").onclick = () => dlg.close();
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });   // click outside closes
+});
+
+document.addEventListener("keydown", e => {
+  const el = document.activeElement;
+  if (document.querySelector("dialog.ref[open]")) return;   // the window handles Esc itself
+  if ((e.key === "c" || e.key === "C") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { showConditions(); return; }
+  if ((e.key === "r" || e.key === "R") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { showActions(); return; }
+  if (e.key === "Escape" && battleView && !typing(el)) { setBattleView(false); return; }
+  if ((e.key === "l" || e.key === "L") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { toggleLibrary(); return; }
+  if ((e.key === "m" || e.key === "M") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { toggleHead(); return; }
+  if (e.key === "/" && !typing(el)) { e.preventDefault(); $("q").focus(); $("q").select(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if (typing(el) && el !== $("q")) return;   // the search box keeps arrow navigation through the list
+  if (!filtered.length) return;
+  e.preventDefault();
+  let i = filtered.findIndex(x => x.key === selKey);
+  i = e.key === "ArrowDown" ? Math.min(filtered.length - 1, i + 1) : Math.max(0, i - 1);
+  select(filtered[i].key, true);
+});
+$("q").addEventListener("keydown", e => {
+  if (e.key === "Enter" && filtered.length) select(filtered[0].key, true);
+});
+
+
+// ===================== encounter builder =====================
+const ENC_KEY = "monsterBrowser.encounter";
+// 2024 DMG XP budget per character: level -> [Low, Moderate, High]
+const BUDGET = {1:[50,75,100],2:[100,150,200],3:[150,225,400],4:[250,375,500],5:[500,750,1100],6:[600,1000,1400],7:[750,1300,1700],8:[1000,1700,2100],9:[1300,2000,2600],10:[1600,2300,3100],11:[1900,2900,4100],12:[2200,3700,4700],13:[2600,4200,5400],14:[2900,4900,6200],15:[3300,5400,7800],16:[3800,6100,9800],17:[4500,7200,11700],18:[5000,8700,14200],19:[5500,10700,17200],20:[6400,13200,22000]};
+// XP per character for one adventuring day (no long rest). The 2024 DMG has no daily budget,
+// so this is the 2014 DMG "Adventuring Day XP" table.
+const DAY_BUDGET = {1:300,2:600,3:1200,4:1700,5:3500,6:4000,7:5000,8:6000,9:7500,10:9000,11:10500,12:11500,13:13500,14:15000,15:18000,16:20000,17:25000,18:27000,19:30000,20:40000};
+const dayRate = p => p < 75 ? "light day" : p <= 110 ? "full day" : p <= 150 ? "OVER the daily budget" : "FAR OVER the daily budget";
+const newBattle = n => ({ title: `${n} Strid`, notes: "", monsters: [] });
+// a new encounter keeps the party (players, companions, level) of the one before it
+const newEnc = prev => ({ session: "Encounter", players: prev && prev.players ? [...prev.players] : ["Fighter", "Rogue", "Cleric", "Wizard"],
+  companions: prev && prev.companions ? [...prev.companions] : [], level: (prev && prev.level) || 5, battles: [newBattle(1)], cur: 0 });
+// monster rows from a file or storage: ids as text, counts as whole numbers 1..99 ("2" -> 2)
+const cleanMonsters = list => (Array.isArray(list) ? list : [])
+  .map(m => ({ id: String(m?.id ?? "").trim(), count: Math.min(99, parseInt(m?.count) || 0) }))
+  .filter(m => m.id && m.count > 0);
+let enc;
+try { enc = JSON.parse(localStorage.getItem(ENC_KEY)); } catch {}
+if (!enc || !Array.isArray(enc.battles) || !enc.battles.length) enc = newEnc();
+else enc.battles.forEach(b => { b.monsters = cleanMonsters(b.monsters); });
+const curB = () => enc.battles[Math.min(enc.cur || 0, enc.battles.length - 1)];
+const splitNames = v => v.split(",").map(s => s.trim()).filter(Boolean);
+const byKey = k => monsters.find(x => x.key === k);
+function encCount(k) { const e = curB().monsters.find(m => m.id === k); return e ? e.count : 0; }
+function encSave() { try { localStorage.setItem(ENC_KEY, JSON.stringify(enc)); } catch {} }
+function encChanged(full) { encSave(); encRefresh(full); }
+// Another tab (plain browser, same file) saved the encounter: take its version, so this tab can't later write its
+// older copy over it. Keeps this tab's own battle tab. (The desktop Combat Tracker is its own program with its own storage: it opens exported .json files.)
+addEventListener("storage", e => {
+  if (e.key !== ENC_KEY || e.storageArea !== localStorage) return;
+  let n; try { n = JSON.parse(e.newValue); } catch {}
+  if (!n || !Array.isArray(n.battles) || !n.battles.length) return;
+  n.battles.forEach(b => { b.monsters = cleanMonsters(b.monsters); });
+  n.cur = Math.min(enc.cur || 0, n.battles.length - 1);
+  enc = n; encRefresh();
+});
+function encRefresh(full) {
+  renderEnc(full);
+  // refresh + buttons in list and cards
+  document.querySelectorAll("#list li").forEach(li => {
+    const b = li.querySelector(".ladd"), n = encCount(li.dataset.key);
+    b.textContent = n ? "×" + n : "+"; b.classList.toggle("has", n > 0);
+  });
+  if (battleView) { renderDetail(selKey, true); return; }   // cards and HP boxes follow the battle
+  document.querySelectorAll("#detail article.sb").forEach(c => {
+    const n = encCount(c.dataset.key);
+    c.querySelector(".add").innerHTML = "＋ Add" + (n ? ` <span class="n">(×${n})</span>` : "");
+  });
+}
+function encAdd(key, n) {
+  const b = curB(); let e = b.monsters.find(m => m.id === key);
+  if (!e) { e = { id: key, count: 0 }; b.monsters.push(e); }
+  e.count = Math.max(0, e.count + n);
+  if (!e.count) b.monsters.splice(b.monsters.indexOf(e), 1);
+  if ($("enc").hidden) showEnc(true);
+  encChanged();
+}
+function encSet(key, n) {
+  const b = curB(), e = b.monsters.find(m => m.id === key); if (!e) return;
+  n = Math.max(0, Math.min(99, parseInt(n) || 0));
+  if (!n) b.monsters.splice(b.monsters.indexOf(e), 1); else e.count = n;
+  encChanged();
+}
+function rateXp(xp, [low, mod, high]) {
+  if (xp < low * 0.9) return "below Low";
+  if (xp <= low * 1.1) return "Low";
+  if (xp < mod * 0.9) return "between Low and Moderate";
+  if (xp <= mod * 1.1) return "Moderate";
+  if (xp < high * 0.9) return "between Moderate and High";
+  if (xp <= high * 1.1) return "High";
+  return "ABOVE High";
+}
+function showEnc(on) {
+  $("enc").hidden = !on; $("main").classList.toggle("enc-open", on);
+  try { localStorage.setItem(ENC_KEY + ".open", on ? "1" : ""); } catch {}
+}
+function renderEnc(full) {
+  const b = curB();
+  const total = enc.battles.reduce((a, bt) => a + bt.monsters.reduce((s, m) => s + m.count, 0), 0);
+  $("encBtn").textContent = total ? `⚔ Encounter (${total})` : "⚔ Encounter";
+  $("encBtn").classList.toggle("has", total > 0);
+  if (full !== false) {
+    $("encSession").value = enc.session || "";
+    $("encPlayers").value = (enc.players || []).join(", ");
+    $("encComp").value = (enc.companions || []).join(", ");
+    $("encLevel").value = enc.level || 5;
+    $("encTitle").value = b.title || "";
+    $("encNotes").value = b.notes || "";
+  }
+  $("encTabs").innerHTML = enc.battles.map((bt, i) =>
+    `<button data-i="${i}" class="${bt === b ? "on" : ""}" title="${esc(bt.title)}">${esc(bt.title.length > 16 ? bt.title.slice(0, 15) + "…" : bt.title)} (${bt.monsters.reduce((s, m) => s + m.count, 0)})</button>`).join("")
+    + `<button id="encAddB" title="Add a battle">+ battle</button>`
+    + (enc.battles.length > 1 ? `<button id="encDelB" title="Delete this battle">🗑</button>` : "");
+  let xp = 0, hp = 0, n = 0;
+  $("encList").innerHTML = b.monsters.map(e => {
+    const x = byKey(e.id);
+    if (!x) return `<li data-key="${esc(e.id)}"><span class="nm bad">${esc(e.id)}</span><span class="sub bad">not in loaded monsters.json</span>
+      <span class="ctl"><button data-d="-1">−</button><input value="${e.count}"><button data-d="1">+</button><button data-x title="Remove">✕</button></span></li>`;
+    const m = x.m, t = m.tracker || {};
+    xp += (m.xp || 0) * e.count; hp += (t.hp || x.hpNum) * e.count; n += e.count;
+    return `<li data-key="${esc(e.id)}"><span class="nm" title="Show statblock">${esc(m.name)}</span>
+      <span class="sub">CR ${esc(m.cr)} · ${Number(m.xp || 0).toLocaleString()} XP · AC ${esc(t.ac ?? m.ac)} · HP ${esc(t.hp ?? x.hpNum)}</span>
+      <span class="ctl"><button data-d="-1" title="One less">−</button><input value="${e.count}" title="How many"><button data-d="1" title="One more">+</button><button data-x title="Remove">✕</button></span></li>`;
+  }).join("") || `<li><span class="sub">No monsters yet. Click + next to a monster.</span></li>`;
+  const players = (enc.players || []).length, lvl = Math.max(1, Math.min(20, parseInt(enc.level) || 5));
+  const bud = BUDGET[lvl].map(v => v * players);
+  const strong = b.monsters.map(e => byKey(e.id)).filter(x => x && x.crNum > lvl).map(x => `${esc(x.m.name)} (CR ${esc(x.m.cr)})`);
+  $("encXp").innerHTML = (n
+    ? `<b>${n}</b> enemies, ${hp} HP · <b>${xp.toLocaleString()} XP</b> → <span class="rate">${rateXp(xp, bud)}</span><br>
+       <span class="hint">${players} × level ${lvl}: Low ${bud[0].toLocaleString()} / Moderate ${bud[1].toLocaleString()} / High ${bud[2].toLocaleString()}</span>`
+      + (strong.length ? `<br><span class="bad">⚠ CR above party level ${lvl}: ${strong.join(", ")}. Can drop a character in one turn.</span>` : "")
+    : "") + sessionSummary(bud);
+}
+// All battles: total XP against N × the per-battle budget (the 2024 DMG budgets one battle at a time)
+function sessionSummary(bud) {
+  const rows = enc.battles.map((bt, i) => ({ i, title: bt.title, xp: bt.monsters.reduce((s, e) => s + (byKey(e.id)?.m.xp || 0) * e.count, 0) }))
+    .filter(r => r.xp > 0);
+  if (!rows.length) return "";
+  const tot = rows.reduce((s, r) => s + r.xp, 0), nb = bud.map(v => v * rows.length), n = rows.length;
+  const players = (enc.players || []).length, lvl = Math.max(1, Math.min(20, parseInt(enc.level) || 5));
+  const day = DAY_BUDGET[lvl] * players, pct = day ? tot * 100 / day : 0;
+  const dayLine = `<div class="sess"><b>Day: ${tot.toLocaleString()} / ${day.toLocaleString()} XP = ${Math.round(pct)}%</b> → <span class="rate">${dayRate(pct)}</span><br>
+    <span class="hint">${n} battle${n > 1 ? "s" : ""}, ${n - 1} short rest${n === 2 ? "" : "s"}, no long rest${tot < day ? ` · ${(day - tot).toLocaleString()} XP left` : ""}</span></div>`;
+  if (n < 2) return dayLine;
+  return dayLine + `<div class="sess"><b>All ${rows.length} battles: ${tot.toLocaleString()} XP</b> → average <span class="rate">${rateXp(tot, nb)}</span><br>
+    <span class="hint">${rows.length} × budget: Low ${nb[0].toLocaleString()} / Moderate ${nb[1].toLocaleString()} / High ${nb[2].toLocaleString()} · ${Math.round(tot / rows.length).toLocaleString()} XP per battle</span>
+    <table>${rows.map(r => `<tr class="${r.i === (enc.cur || 0) ? "on" : ""}"><td>${esc(r.title)}</td><td>${r.xp.toLocaleString()}</td><td>${rateXp(r.xp, bud)}</td></tr>`).join("")}</table></div>`;
+}
+function encExportObj() {
+  const battles = enc.battles.filter(b => b.monsters.length).map(b => ({
+    title: b.title || "Strid", notes: b.notes || "",
+    monsters: b.monsters.map(e => ({ id: e.id, count: e.count, name: byKey(e.id)?.m.name }))
+  }));
+  return { session: enc.session || "Encounter", players: enc.players, companions: enc.companions, level: enc.level, battles };
+}
+async function encExport() {
+  const obj = encExportObj();
+  if (!obj.battles.length) { alert("Add some monsters first."); return; }
+  const text = JSON.stringify(obj, null, 1);
+  const name = (obj.session.replace(/[<>:"/\\|?*]/g, "").trim() || "encounter") + ".encounter.json";
+  if (app) {  // desktop app: native Save dialog
+    const r = await app.save_encounter(text, name);
+    if (r.error) alert(r.error);
+    return;
+  }
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ id: "encounter", suggestedName: name, types: [{ description: "Encounter JSON", accept: { "application/json": [".json"] } }] });
+      const w = await h.createWritable(); await w.write(text); await w.close();
+      return;
+    } catch (err) { if (err.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function encImport(text) {
+  let d; try { d = JSON.parse(text); } catch (err) { alert("Not valid JSON: " + err.message); return; }
+  if (!Array.isArray(d.battles)) { alert("No battles in that file."); return; }
+  if (enc.battles.some(b => b.monsters.length) &&
+      !confirm(`Open "${d.session || "Encounter"}"? It replaces the current encounter (export it first if you want to keep it).`)) return;
+  enc = { session: d.session || "Encounter", players: d.players || newEnc().players, companions: d.companions || [], level: d.level || 5,
+    battles: d.battles.map((b, i) => ({ title: b.title || newBattle(i + 1).title, notes: b.notes || "",
+      monsters: cleanMonsters(b.monsters) })), cur: 0 };
+  if (!enc.battles.length) enc.battles.push(newBattle(1));
+  showEnc(true); encChanged();
+}
+$("encBtn").onclick = () => showEnc($("enc").hidden);
+$("trackerBtn").onclick = openTracker;
+$("encClose").onclick = () => showEnc(false);
+$("encSession").oninput = e => { enc.session = e.target.value; encSave(); };
+$("encPlayers").onchange = e => { enc.players = splitNames(e.target.value); encChanged(false); };
+$("encComp").onchange = e => { enc.companions = splitNames(e.target.value); encSave(); };
+$("encLevel").oninput = e => { enc.level = parseInt(e.target.value) || 5; encChanged(false); };
+$("encTitle").oninput = e => { curB().title = e.target.value; encChanged(false); };
+$("encNotes").oninput = e => { curB().notes = e.target.value; encSave(); };
+$("encTabs").onclick = e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "encAddB") { enc.battles.push(newBattle(enc.battles.length + 1)); enc.cur = enc.battles.length - 1; }
+  else if (t.id === "encDelB") { if (!confirm(`Delete battle "${curB().title}"?`)) return; enc.battles.splice(enc.cur, 1); enc.cur = Math.max(0, enc.cur - 1); }
+  else enc.cur = +t.dataset.i;
+  encChanged();
+};
+$("encList").addEventListener("click", e => {
+  const li = e.target.closest("li[data-key]"); if (!li) return;
+  const k = li.dataset.key, bt = e.target.closest("button");
+  if (bt && bt.dataset.d) encAdd(k, +bt.dataset.d * (e.shiftKey ? 5 : 1));
+  else if (bt && "x" in bt.dataset) encSet(k, 0);
+  else if (e.target.closest(".nm") && byKey(k)) {
+    const card = battleView && $("detail").querySelector(`article.sb[data-key="${CSS.escape(k)}"]`);
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" }); else select(k, true);
+  }
+});
+$("encShow").onclick = () => setBattleView(!battleView);
+$("encList").addEventListener("change", e => { if (e.target.tagName === "INPUT") encSet(e.target.closest("li").dataset.key, e.target.value); });
+$("encExport").onclick = encExport;
+
+// --- desktop app (EncounterBuilder/app.py): build the deck and tracker directly
+let app = null;
+async function encBuild(trackerOnly) {
+  const obj = encExportObj();
+  if (!obj.battles.length) { alert("Add some monsters first."); return; }
+  const btn = $(trackerOnly ? "encTrackerBtn" : "encBuildBtn"), out = $("encBuild"), label = btn.textContent;
+  const both = [$("encBuildBtn"), $("encTrackerBtn")];
+  both.forEach(b => b.disabled = true); btn.textContent = "Building…";
+  try {
+    const r = await app.build(obj, !!trackerOnly);
+    if (r.cancelled) return;
+    out.hidden = false; out.className = r.ok ? "" : "bad";
+    out.innerHTML = `<pre>${esc(r.report)}</pre>` + (r.files ? `<div class="files">${r.files.map(f =>
+      `<button data-path="${esc(f.path)}" title="${esc(f.path)}">${f.name.endsWith(".pptx") ? "📽 Open deck" : "📊 Open tracker"}</button>`).join("")
+      }<button data-path="${esc(r.folder)}" title="${esc(r.folder)}">📁 Open folder</button></div>` : "");
+  } catch (err) {
+    out.hidden = false; out.className = "bad"; out.innerHTML = `<pre>${esc(err && err.message || err)}</pre>`;
+  } finally {
+    both.forEach(b => b.disabled = false); btn.textContent = label;
+  }
+}
+$("encBuildBtn").onclick = () => encBuild(false);
+$("encTrackerBtn").onclick = () => encBuild(true);
+$("encBuild").onclick = e => { const b = e.target.closest("button[data-path]"); if (b) app.open_path(b.dataset.path); };
+window.addEventListener("pywebviewready", () => {
+  app = window.pywebview.api;
+  $("encBuildBtn").hidden = $("encTrackerBtn").hidden = false;
+  $("encExport").title = "Save the encounter as a .json file (to open again later, or in the Combat Tracker)";
+  $("encHint").innerHTML = "Click <b>+</b> in the list or <b>+ Add</b> on a statblock (Shift+click adds 5). <b>📄 Build files…</b> makes the PowerPoint deck and the combat tracker, <b>📊 Tracker only…</b> just the tracker. <b>▶ Run battle</b> shows all statblocks of the battle at once for use at the table.";
+});
+$("encImport").onclick = () => $("encFile").click();
+$("encFile").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(encImport); e.target.value = ""; };
+$("encClearB").onclick = () => { if (curB().monsters.length && confirm("Remove all monsters from this battle?")) { curB().monsters = []; encChanged(); } };
+$("encNew").onclick = () => { if (confirm("Start a new encounter? The current one is cleared (export it first if you want to keep it).")) { enc = newEnc(enc); encChanged(); } };
+try { if (localStorage.getItem(ENC_KEY + ".open")) showEnc(true); } catch {}
+
+// --- loading
+function loadText(text, from) {
+  let data;
+  try { data = JSON.parse(text); } catch (err) { alert("Not valid JSON: " + err.message); return; }
+  if (Array.isArray(data.battles)) { if (monsters.length) encImport(text); else alert("That is an encounter file. Load monsters.json first."); return; }
+  try { localStorage.setItem(CACHE_KEY, text); } catch {}
+  ingest(data, from);
+}
+function readFile(f) { if (f) f.text().then(t => loadText(t, f.name + " (file)")); }
+$("pick").onclick = $("reload").onclick = () => $("file").click();
+$("file").onchange = e => readFile(e.target.files[0]);
+const drop = $("drop");
+for (const ev of ["dragover","dragenter"]) document.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); });
+for (const ev of ["dragleave","drop"]) document.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); });
+document.addEventListener("drop", e => readFile(e.dataTransfer.files[0]));
+
+// In the desktop app, Python hands over the library (it may live outside this folder, see encounter.py)
+function appApi() {
+  if (!(window.chrome && window.chrome.webview)) return Promise.resolve(null);   // a normal browser, not the app
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.monsters) return Promise.resolve(window.pywebview.api);
+  return new Promise(res => { addEventListener("pywebviewready", () => res(window.pywebview.api), { once: true }); setTimeout(() => res(null), 5000); });
+}
+(async function init() {
+  try {
+    const api = await appApi();
+    if (api) try { const r = await api.monsters(); if (r && r.ok) { loadText(r.text, r.path); return; } } catch {}
+    for (const path of ["EncounterBuilder/monsters.json", "monsters.json"]) {
+      try {
+        const r = await fetch(path, {cache: "no-cache"});
+        if (!r.ok) continue;
+        loadText(await r.text(), path);
+        return;
+      } catch {}
+    }
+    throw new Error("not found");
+  } catch {}
+  let cached = null;
+  try { cached = localStorage.getItem(CACHE_KEY); } catch {}
+  if (cached) {
+    try { ingest(JSON.parse(cached), "cached copy – Load file… to refresh"); return; } catch {}
+  }
+  $("loader").hidden = false;
+})();
+</script>
+</body>
+</html>

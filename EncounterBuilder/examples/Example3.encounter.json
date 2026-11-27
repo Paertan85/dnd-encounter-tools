@@ -1,0 +1,13 @@
+{
+ "session": "Encounter Test",
+ "players": ["Fighter", "Rogue", "Wizard", "Ranger"],
+ "companions": ["Sidekick", "Hireling", "Mount"],
+ "battles": [
+  {"title": "1 Ravinen", "notes": "Taktik och terräng (speaker notes).",
+   "monsters": [{"id": "winter-wolf", "count": 2}, {"id": "polar-bear", "count": 2}, {"id": "ice-mephit", "count": 6}]},
+  {"title": "2 Istunnlarna", "notes": "",
+   "monsters": [{"id": "mammoth", "count": 1}, {"id": "winter-wolf", "count": 1}, {"id": "ice-mephit", "count": 4}]},
+  {"title": "3 Draknästet", "notes": "",
+   "monsters": [{"id": "young-white-dragon", "count": 1}, {"id": "white-dragon-wyrmling", "count": 4}, {"id": "kobold-warrior", "count": 4}]}
+ ]
+}

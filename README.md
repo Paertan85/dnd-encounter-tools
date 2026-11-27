@@ -1,0 +1,25 @@
+# D&D encounter tools
+
+Two small Windows desktop apps for running D&D 5e (2024 rules) battles at the table.
+
+- **Encounter Builder** (`encounter-builder.html`): browse and filter the monster library, build an encounter with several battles and see their XP against the 2024 budget. **Run battle** shows the battle's statblocks side by side, with Conditions and Quick rules one key away. **Build files…** makes a PowerPoint deck of the statblocks and an Excel combat tracker.
+- **Combat Tracker** (`combat-tracker.html`): initiative, HP, damage, conditions and concentration for one battle per sheet. It opens the encounter files that the Encounter Builder exports.
+
+The monster library that comes with it has the 331 monsters and animals of the SRD 5.2.
+
+## Getting started
+
+You need Windows and Python 3.
+
+1. Run `EncounterBuilder\build_exe.bat`. It builds `Encounter Builder.exe` and `Combat Tracker.exe` in this folder; the first build installs its tools into `EncounterBuilder\_buildenv`.
+2. Start `Encounter Builder.exe`. Try one of the encounters in `EncounterBuilder\examples\` (**Open…** in the Encounter panel).
+
+Without building: `EncounterBuilder\Encounter Builder.bat` starts the same app with your normal Python. The two `.html` pages also work in a browser on their own; drop `EncounterBuilder\monsters.json` on the Encounter Builder page once.
+
+## Your own monsters and party
+
+Put files you don't want in a public repo, such as stat blocks from books you own and your own party, in a `Statblocks Files` folder next to this repo folder. The tools use them instead of the example files here. See [EncounterBuilder/README.md](EncounterBuilder/README.md) for that and for the command-line tools.
+
+## License
+
+The code is under the [MIT License](LICENSE). The monster data is not: it includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

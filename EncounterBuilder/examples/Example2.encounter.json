@@ -1,0 +1,74 @@
+{
+ "session": "Example",
+ "players": [
+  "Wizard",
+  "Rogue",
+  "Ranger",
+  "Fighter"
+ ],
+ "companions": [
+  "Hireling",
+  "Mount"
+ ],
+ "level": 5,
+ "battles": [
+  {
+   "title": "1 Strid",
+   "notes": "",
+   "monsters": [
+    {
+     "id": "black-pudding",
+     "count": 2,
+     "name": "Black Pudding"
+    },
+    {
+     "id": "manticore",
+     "count": 1,
+     "name": "Manticore"
+    }
+   ]
+  },
+  {
+   "title": "2 Strid",
+   "notes": "",
+   "monsters": [
+    {
+     "id": "manticore",
+     "count": 1,
+     "name": "Manticore"
+    },
+    {
+     "id": "black-pudding",
+     "count": 1,
+     "name": "Black Pudding"
+    },
+    {
+     "id": "troll",
+     "count": 1,
+     "name": "Troll"
+    }
+   ]
+  },
+  {
+   "title": "3 Strid",
+   "notes": "",
+   "monsters": [
+    {
+     "id": "troll",
+     "count": 1,
+     "name": "Troll"
+    },
+    {
+     "id": "black-pudding",
+     "count": 1,
+     "name": "Black Pudding"
+    },
+    {
+     "id": "manticore",
+     "count": 1,
+     "name": "Manticore"
+    }
+   ]
+  }
+ ]
+}

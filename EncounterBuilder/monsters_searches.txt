@@ -1,0 +1,30 @@
+SEARCHES FOR monsters.json
+==========================
+How to use:
+  1. Press Ctrl+Shift+F (Search panel).
+  2. Make sure the .* button (regex) is turned ON.
+  3. Copy ONE pattern line below, paste it into the search box, edit, press Enter.
+  Each result is the monster's name line - click it to jump to the stat block.
+  Tip: next time, press the Up arrow in the search box to get your last search back.
+
+
+CR (change the 5)
+"name": ".*",\n\s*"type": ".*",\n\s*"cr": "5",
+
+  Fractions are written like this: "cr": "1/2",   "cr": "1/4",   "cr": "1/8",
+
+
+CR RANGE (e.g. CR 3, 4 or 5 - list the CRs separated by |)
+"name": ".*",\n\s*"type": ".*",\n\s*"cr": "(3|4|5)",
+
+
+TYPE (change Undead to Fiend, Beast, Dragon, Aberration, Fey, Monstrosity, Humanoid, Elemental...)
+"name": ".*",\n\s*"type": ".*Undead.*",
+
+
+TYPE + CR (change Undead and 5)
+"name": ".*",\n\s*"type": ".*Undead.*",\n\s*"cr": "5",
+
+
+FLYING MONSTERS (change Fly to Swim, Burrow or Climb)
+"name": ".*",\n(\s*".*\n){5}\s*"speed": ".*Fly.*",

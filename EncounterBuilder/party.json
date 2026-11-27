@@ -1,0 +1,4 @@
+{
+ "default": ["Fighter", "Rogue", "Cleric", "Wizard"],
+ "levels": {"Fighter": 5, "Rogue": 5, "Cleric": 5, "Wizard": 5, "Ranger": 5, "Bard": 5}
+}
