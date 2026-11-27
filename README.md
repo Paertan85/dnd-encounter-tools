@@ -18,7 +18,7 @@ Without building: `EncounterBuilder\Encounter Builder.bat` starts the same app w
 
 ## Your own monsters and party
 
-Put files you don't want in a public repo, such as stat blocks from books you own and your own party, in a `Statblocks Files` folder next to this repo folder. The tools use them instead of the example files here. See [EncounterBuilder/README.md](EncounterBuilder/README.md) for that and for the command-line tools.
+Put your own monster files (stat blocks from books you own, homebrew) in `EncounterBuilder\private\`. Git never tracks that folder, and the tools add every monster `.json` in it to the SRD library. Your own `party.json` and tracker template go there too. See [EncounterBuilder/private/README.md](EncounterBuilder/private/README.md) and [EncounterBuilder/README.md](EncounterBuilder/README.md).
 
 ## License
 

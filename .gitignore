@@ -32,3 +32,6 @@ EncounterBuilder/_appdata/
 EncounterBuilder/_buildenv/
 # Editor workspace file
 *.code-workspace
+# Your own files (monsters, party, tracker template): never in git, only the README
+EncounterBuilder/private/*
+!EncounterBuilder/private/README.md

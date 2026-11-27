@@ -8,8 +8,8 @@
   python encounter.py build encounter.json OUTDIR
   python encounter.py tracker encounter.json [OUT.xlsx]   (tracker only; default: next to the json)
 
-Files are found next to this script: monsters.json (or the private library in a "Statblocks Files"
-folder next to the repo, see MON_PATH), party.json, build_deck.py, build_tracker.py and template/CombatTracker.xlsx.
+Files are found next to this script: monsters.json (SRD 5.2), party.json, build_deck.py, build_tracker.py
+and template/CombatTracker.xlsx. Your own files go in a private folder, see PRIVATE_DIRS.
 """
 import argparse, difflib, json, os, re, subprocess, sys
 
@@ -19,18 +19,23 @@ FROZEN = getattr(sys, 'frozen', False)  # running inside "Encounter Builder.exe"
 # the EncounterBuilder folder next to it, so the data files stay normal files you can edit.
 CODE = getattr(sys, '_MEIPASS', None) if FROZEN else os.path.dirname(os.path.abspath(__file__))
 HERE = os.path.join(os.path.dirname(sys.executable), 'EncounterBuilder') if FROZEN else CODE
-# Private files (kept out of this repo) in a "Statblocks Files" folder next to the repo win over the ones here:
-# monsters.json (stat blocks from books you own; the one here is SRD 5.2 only), party.json and
-# CombatTracker.xlsx (your own characters and players; the ones here are an example party).
-PRIVATE = os.path.normpath(os.path.join(HERE, '..', '..', 'Statblocks Files'))
+# Private folders, never in git: EncounterBuilder/private/ (ignored by git), and a "Statblocks Files" folder
+# next to the repo (survives deleting or cleaning the clone). In them:
+#  - every monster .json file is added to the SRD monsters.json here; for the same id the private entry wins
+#    (files are read in name order, private/ first, so a later file wins over an earlier one)
+#  - party.json and CombatTracker.xlsx are used instead of the example ones here
+PRIVATE_DIRS = [os.path.join(HERE, 'private'), os.path.normpath(os.path.join(HERE, '..', '..', 'Statblocks Files'))]
+SRD_PATH = os.path.join(HERE, 'monsters.json')
 
 
 def _private_or(name, *public):
-    p = os.path.join(PRIVATE, name)
-    return p if os.path.exists(p) else os.path.join(HERE, *public)
+    for d in PRIVATE_DIRS:
+        p = os.path.join(d, name)
+        if os.path.exists(p):
+            return p
+    return os.path.join(HERE, *public)
 
 
-MON_PATH = _private_or('monsters.json', 'monsters.json')
 PARTY_PATH = _private_or('party.json', 'party.json')
 TEMPLATE = _private_or('CombatTracker.xlsx', 'template', 'CombatTracker.xlsx')   # never modified
 LIB = os.path.join(HERE, '_lib')  # openpyxl is installed here if Python lacks it (never on C:)
@@ -84,9 +89,41 @@ def day_rate(pct):
     return 'FAR OVER the daily budget'
 
 
-def load_monsters():
-    with open(MON_PATH, encoding='utf-8') as f:
-        return {k: v for k, v in json.load(f).items() if isinstance(v, dict)}
+def monster_files():
+    """The SRD monsters.json first, then every .json in the private folders (party.json aside)."""
+    files = [SRD_PATH]
+    for d in PRIVATE_DIRS:
+        if os.path.isdir(d):
+            files += sorted(os.path.join(d, f) for f in os.listdir(d)
+                            if f.lower().endswith('.json') and f.lower() != 'party.json')
+    return files
+
+
+def load_monsters(files=None, used=None):
+    """All monsters {id: entry}. Files that hold no monster entries (encounters, raw copies) add nothing;
+    the ones that do are appended to the list `used` if one is given."""
+    lib = {}
+    for path in files or monster_files():
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f'Skipped {path}: {e}', file=sys.stderr)
+            continue
+        if isinstance(data, dict) and 'battles' not in data:
+            found = {k: v for k, v in data.items() if isinstance(v, dict) and 'name' in v and 'sections' in v}
+            lib.update(found)
+            if found and used is not None:
+                used.append(path)
+    return lib
+
+
+def write_library(M, work):
+    """The merged library as one file for build_tracker.py's Monsters sheet."""
+    path = os.path.join(work, 'library.json')
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(M, f, ensure_ascii=False)
+    return path
 
 
 def load_party():
@@ -406,15 +443,16 @@ def cmd_build(a):
     work = a.work or os.path.join(HERE, '_work')  # never the system temp (C:)
     os.makedirs(work, exist_ok=True)
     mon_s, enc_s = os.path.join(work, 'monsters.slim.json'), os.path.join(work, 'encounter.json')
+    lib_s = write_library(M, work)
     try:  # the work files are removed even when a step fails
         with open(mon_s, 'w', encoding='utf-8') as f:
             json.dump(slim, f, ensure_ascii=False)
         with open(enc_s, 'w', encoding='utf-8') as f:
             json.dump(E, f, ensure_ascii=False, indent=1)
         run_step('build_deck.py', [mon_s, enc_s, pptx], pptx)
-        run_step('build_tracker.py', [a.template, mon_s, enc_s, xlsx, '--library', MON_PATH], xlsx)
+        run_step('build_tracker.py', [a.template, mon_s, enc_s, xlsx, '--library', lib_s], xlsx)
     finally:
-        remove_quietly(mon_s, enc_s)
+        remove_quietly(mon_s, enc_s, lib_s)
     # verify: one row per enemy with matching AC/HP/DC, formulas present
     wb = openpyxl.load_workbook(xlsx)
     problems = []
@@ -469,12 +507,13 @@ def cmd_tracker(a):
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.enc)), f'{session} - CombatTracker.xlsx')
     work = os.path.join(HERE, '_work'); os.makedirs(work, exist_ok=True)
     enc_s = os.path.join(work, 'tracker-encounter.json')
+    lib_s = write_library(M, work)
     try:
         with open(enc_s, 'w', encoding='utf-8') as f:
             json.dump(E, f, ensure_ascii=False, indent=1)
-        run_step('build_tracker.py', [a.template, MON_PATH, enc_s, out, '--library', MON_PATH, '--spare', a.spare], out)
+        run_step('build_tracker.py', [a.template, lib_s, enc_s, out, '--library', lib_s, '--spare', a.spare], out)
     finally:
-        remove_quietly(enc_s)
+        remove_quietly(enc_s, lib_s)
     try:
         b = party_budget(names, P)
         results = []

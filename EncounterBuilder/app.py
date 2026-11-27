@@ -213,12 +213,14 @@ class Api:
     Holds no state: see _window above."""
 
     def monsters(self):
-        """The monster library as text: the private one outside the repo if there is one, else the SRD file.
-        The pages ask for it here because the built-in server only serves the tools folder."""
+        """The monster library as text: the SRD monsters.json plus the monster files in the private folders
+        (see encounter.PRIVATE_DIRS). The pages ask for it here because the built-in server only serves the tools folder."""
         try:
-            with open(encounter.MON_PATH, encoding='utf-8') as f:
-                return {'ok': True, 'text': f.read(), 'path': encounter.MON_PATH}
-        except OSError as e:
+            used = []
+            text = json.dumps(encounter.load_monsters(used=used), ensure_ascii=False)
+            extra = len([p for p in used if p != encounter.SRD_PATH])
+            return {'ok': True, 'text': text, 'path': 'monsters.json' + (f' + {extra} private file{"s" * (extra != 1)}' if extra else '')}
+        except Exception as e:  # noqa: BLE001 - the page shows the error and falls back to monsters.json
             return {'ok': False, 'error': str(e)}
 
     def build(self, enc, tracker_only=False):
@@ -342,7 +344,7 @@ def main():
     if args and not TRACKER_MODE:   # an encounter .json dropped on Encounter Builder.exe: build its files
         sys.exit(0 if build_dropped(args[0], show='--no-dialog' not in sys.argv) else 1)
     path = os.path.abspath(args[0]) if args else ''   # dropped on Combat Tracker.exe: open it there
-    missing = [p for p in (os.path.join(ROOT, PAGE), encounter.MON_PATH) if not os.path.exists(p)]
+    missing = [p for p in (os.path.join(ROOT, PAGE), encounter.SRD_PATH) if not os.path.exists(p)]
     if missing:
         message('Missing:\n' + '\n'.join(missing) + '\n\nPut "%s" in the tools folder, next to '
                 '%s and the EncounterBuilder folder.' % (os.path.basename(sys.executable), PAGE))
