@@ -2,8 +2,8 @@
 
 Two small Windows desktop apps for running D&D 5e (2024 rules) battles at the table.
 
-- **Encounter Builder** (`encounter-builder.html`): browse and filter the monster library, build an encounter with several battles and see their XP against the 2024 budget. **Run battle** shows the battle's statblocks side by side, with Conditions and Quick rules one key away. **Build files…** makes a PowerPoint deck of the statblocks and an Excel combat tracker.
-- **Combat Tracker** (`combat-tracker.html`): initiative, HP, damage, conditions and concentration for one battle per sheet. It opens the encounter files that the Encounter Builder exports.
+- **Encounter Builder** (`encounter-builder.html`): browse and filter the monster library, build an encounter with several battles and see their XP against the 2024 budget. **Run battle** shows the battle's statblocks side by side, with Conditions and Quick rules one key away. **Excel tracker…** makes the combat tracker as an Excel file.
+- **Combat Tracker** (`combat-tracker.html`): initiative, HP, temp HP, damage, conditions and concentration for one battle per sheet, plus tick boxes for Legendary Resistance, Legendary actions, X/Day and Recharge abilities and for allies' death saves. **Statblock** shows the statblock of the enemy you click next to the sheet, so one screen is enough. It opens the encounter files that the Encounter Builder exports.
 
 The monster library that comes with it has the 331 monsters and animals of the SRD 5.2.
 

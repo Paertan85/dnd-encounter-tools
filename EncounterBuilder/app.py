@@ -1,9 +1,9 @@
-"""Encounter Builder as a desktop app: encounter-builder.html in its own window, with a "Build files" button
-that writes the PowerPoint deck and the combat tracker directly (no export / drag onto a .bat).
+"""Encounter Builder as a desktop app: encounter-builder.html in its own window, with an "Excel tracker" button
+that writes the Excel combat tracker directly (no export / drag onto a .bat).
 Start it with "Encounter Builder.exe" (made by build_exe.bat), "Encounter Builder.bat" in this folder, or: python app.py
 The same program started as "Combat Tracker.exe" (or with --tracker) is the Combat Tracker (combat-tracker.html):
 a separate program with its own window, address and saved state. It opens encounter .json files.
-Needs pywebview, python-pptx and openpyxl (kept in _lib next to this script; packed inside the exe)."""
+Needs pywebview and openpyxl (kept in _lib next to this script; packed inside the exe)."""
 import argparse, contextlib, io, json, os, shutil, socket, sys, threading
 
 FROZEN = getattr(sys, 'frozen', False)
@@ -190,14 +190,17 @@ def _startup(srv):
         threading.Thread(target=_listen, args=(srv,), daemon=True).start()
 
 
-def start_tracker():
-    """Start the Combat Tracker as its own program (an open one comes to the front instead)."""
+def start_tracker(path=''):
+    """Start the Combat Tracker as its own program (an open one comes to the front instead), with an encounter
+    file to open, the same way as a file dropped on Combat Tracker.exe."""
     import subprocess
     if FROZEN:
         exe = os.path.join(ROOT, 'Combat Tracker.exe')
         cmd = [exe] if os.path.exists(exe) else [sys.executable, '--tracker']
     else:
         cmd = [sys.executable, os.path.abspath(__file__), '--tracker']
+    if path:
+        cmd.append(path)
     # a onefile exe starting another one: without this the new one would reuse this one's unpacked files
     env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1')
     subprocess.Popen(cmd, cwd=ROOT, env=env, close_fds=True)
@@ -223,9 +226,8 @@ class Api:
         except Exception as e:  # noqa: BLE001 - the page shows the error and falls back to monsters.json
             return {'ok': False, 'error': str(e)}
 
-    def build(self, enc, tracker_only=False):
-        """Build '<session> - Encounters.pptx' and '<session> - CombatTracker.xlsx' in a folder the user picks
-        (only the tracker with tracker_only)."""
+    def build(self, enc):
+        """Build '<session> - CombatTracker.xlsx' in a folder the user picks."""
         if not isinstance(enc, dict) or not enc.get('battles'):
             return {'ok': False, 'report': 'Add some monsters first.'}
         st = load_settings()
@@ -243,13 +245,8 @@ class Api:
                 with open(enc_path, 'w', encoding='utf-8') as f:
                     json.dump(enc, f, ensure_ascii=False, indent=1)
                 with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                    if tracker_only:
-                        out = os.path.join(folder, safe_name(enc.get('session'), 'Encounters') + ' - CombatTracker.xlsx')
-                        files = [encounter.cmd_tracker(argparse.Namespace(enc=enc_path, out=out,
-                                                                          template=encounter.TEMPLATE, spare=12))]
-                    else:
-                        files = encounter.cmd_build(argparse.Namespace(enc=enc_path, outdir=folder,
-                                                                        template=encounter.TEMPLATE, work=None))
+                    files = encounter.cmd_build(argparse.Namespace(enc=enc_path, outdir=folder,
+                                                                    template=encounter.TEMPLATE, work=None))
                 ok = True
             except SystemExit as e:
                 if e.code not in (None, 0):
@@ -270,18 +267,28 @@ class Api:
         return {'ok': 'PROBLEMS' not in report, 'report': '\n'.join(lines), 'folder': os.path.abspath(folder),
                 'files': [{'path': p, 'name': os.path.basename(p)} for p in files]}
 
-    def open_tracker(self):
-        """Start the Combat Tracker (its own program), or bring it to the front."""
+    def open_tracker(self, enc_text=None):
+        """Start the Combat Tracker (its own program), or bring it to the front. With enc_text (the encounter as
+        JSON text) it gets the encounter too and asks which battles to make sheets of. The two programs keep
+        separate saved state, so it goes over as a file in _appdata."""
         if not os.path.exists(os.path.join(ROOT, 'combat-tracker.html')):
             return {'ok': False, 'error': 'combat-tracker.html is missing next to encounter-builder.html.'}
+        path = ''
         try:
-            start_tracker()
+            if enc_text:
+                if not isinstance(enc_text, str) or len(enc_text) > 5_000_000:
+                    return {'ok': False, 'error': 'That encounter is too big to send to the Combat Tracker.'}
+                os.makedirs(DATA, exist_ok=True)
+                path = os.path.join(DATA, 'to-tracker.encounter.json')
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(enc_text)
+            start_tracker(path)
         except OSError as e:
             return {'ok': False, 'error': f'Could not start the Combat Tracker: {e}'}
         return {'ok': True}
 
     def open_path(self, path):
-        """Open a built file or its folder in Windows (Explorer, PowerPoint, Excel)."""
+        """Open a built file or its folder in Windows (Explorer, Excel)."""
         p = os.path.abspath(str(path))
         if p not in _made or not os.path.exists(p):
             return {'ok': False}
@@ -322,8 +329,8 @@ def message(text):
 
 
 def build_dropped(enc_path, show=True):
-    """An encounter .json dropped on the exe (or given on the command line): build the deck and the tracker
-    next to it, like make_encounter.bat, and show the summary."""
+    """An encounter .json dropped on the exe (or given on the command line): build the Excel tracker
+    next to it, like make_tracker.bat, and show the summary."""
     buf, ok = io.StringIO(), False
     try:
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):

@@ -16,8 +16,8 @@ if not exist "%VENV%\Scripts\python.exe" (
   %PY% -m venv "%VENV%"
   if errorlevel 1 goto fail
 )
-echo Installing / updating PyInstaller, pywebview, python-pptx and openpyxl...
-"%VENV%\Scripts\python.exe" -m pip install --disable-pip-version-check -q --upgrade pyinstaller pywebview python-pptx openpyxl
+echo Installing / updating PyInstaller, pywebview and openpyxl...
+"%VENV%\Scripts\python.exe" -m pip install --disable-pip-version-check -q --upgrade pyinstaller pywebview openpyxl
 if errorlevel 1 goto fail
 echo Building "Encounter Builder.exe" and "Combat Tracker.exe" (takes a few minutes)...
 rem The same program twice, each with its own icon (icons\): started as "Combat Tracker.exe" it is the Combat Tracker

@@ -57,7 +57,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .i { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-size: 16px; line-height: 1; font-weight: 400; }
 
 /* --- the sheet --- */
-#wrap { flex: 1; overflow: auto; min-height: 0; background: var(--bg); }
+#wrap { flex: 1; overflow: auto; min-height: 0; min-width: 0; background: var(--bg); }
 table { border-collapse: collapse; table-layout: fixed; width: max-content;
   --fs: 13px; --u: .525em; font-size: var(--fs); font-family: "Atkinson Hyperlegible", Verdana, Tahoma, Arial, sans-serif; }
 td, th { padding: 0; border: 1px solid var(--grid); height: 1.6em; white-space: nowrap; overflow: hidden; vertical-align: middle; }
@@ -83,6 +83,8 @@ thead .fz { z-index: 4; }
 .fz0 { left: 0; } .fz1 { left: calc(3.4 * var(--u) + .35em); } .fz2 { left: calc(8.53 * var(--u) + .7em); } .fz3 { left: calc(13.66 * var(--u) + 1.05em); }
 th.gut { background: var(--chrome); color: var(--muted); font-weight: 400; text-align: center; cursor: pointer; border-color: var(--chrome-line); }
 th.gut:hover { color: var(--ink); background: var(--grid); }
+th.tgl button { width: 100%; height: 100%; border: 0; background: transparent; color: var(--ink); font: 700 1.3em/1 Verdana, sans-serif; cursor: pointer; padding: 0; }
+th.tgl button:hover { color: var(--accent); }
 tr.party td.nm { background: var(--party); color: var(--party-ink); }
 tr.enemy td.nm { background: var(--enemy); color: var(--enemy-ink); }
 /* no dropdown arrow: it only lists names that match what is already typed, so on a filled row it shows nothing.
@@ -102,6 +104,85 @@ td.cond button { width: 100%; height: 100%; border: 0; background: transparent; 
 td.conc input { width: 1.1em; height: 1.1em; margin: 0; vertical-align: middle; cursor: pointer; }
 td.link a { color: #0563c1; padding: 0 3px; } :root[data-theme="dark"] td.link a { color: #7fb0ec; }
 tr.empty td { color: var(--muted); padding: 12px 8px; white-space: normal; border: 0; }
+/* Temp HP: what is left of it (damage typed after it was given comes off it first) */
+td.thp input { color: #1458a8; } :root[data-theme="dark"] td.thp input { color: #7fb0ec; }
+/* Uses (Legendary Resistance, Legendary actions, X/Day, Recharge) and Death saves: boxes to tick, like on paper */
+td.uses { padding: 0 3px; }
+body.easy thead th.wrap { white-space: normal; }
+td.uses { white-space: normal; line-height: 1.5; }
+.ug { display: inline-flex; align-items: center; gap: 2px; margin-right: .7em; white-space: nowrap; }
+.ug .ul { border: 0; background: transparent; padding: 0 .25em 0 0; font-weight: 700; cursor: pointer; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bx.rc { width: auto; padding: 0 .3em; font-weight: 400; }
+.bx.rc.on { text-decoration: line-through; }
+.ug.out .ul { opacity: .5; text-decoration: line-through; }
+.bx { display: inline-flex; align-items: center; justify-content: center; width: 1.3em; height: 1.3em; padding: 0; margin: 0;
+  border: 2px solid var(--cell-row); border-radius: 4px; background: var(--bg); color: var(--ink); cursor: pointer; font: 700 .85em/1 Verdana, sans-serif; vertical-align: middle; }
+.bx:hover { border-color: var(--ink); }
+.bx.on { background: var(--muted); border-color: var(--muted); color: var(--bg); }
+.bx.s.on { background: var(--hp-full); border-color: var(--hp-full); color: var(--ink); }
+.bx.f.on { background: var(--hp-low); border-color: var(--hp-low); color: var(--hp-low-ink); }
+.dsg { display: inline-flex; gap: 2px; align-items: center; }
+.dsg + .dsg { margin-left: .5em; }
+.dsg .lab { font-weight: 700; margin-right: 2px; }
+.dsg.s .lab { color: var(--hp-full); } :root:not([data-theme="dark"]) .dsg.s .lab { color: #2e6b1f; }
+.dsg.f .lab { color: var(--hp-low); } :root[data-theme="dark"] .dsg.f .lab { color: #ff7a70; }
+
+/* --- statblock panel on the right (for one screen: no Encounter Builder window needed) --- */
+#main { flex: 1; display: flex; min-height: 0; }
+#sbGrip { flex: none; width: 7px; cursor: col-resize; background: var(--chrome); border-left: 1px solid var(--chrome-line); }
+#sbGrip:hover { background: var(--grid); }
+#sb { flex: none; width: 520px; max-width: 70vw; overflow: auto; background: var(--sbg); color: var(--ink);
+  font-family: Verdana, Tahoma, Arial, sans-serif; line-height: 1.6; letter-spacing: .05em; word-spacing: .16em;
+  --sbg: #f4f1ea; --line: #ddd5c7; --panel: #fffdf8; --accent-soft: #f3e4df; --card: #fbf6ea; --rowhl: #efe3cf; --rule: #9c2b1b;
+  --c-trait: #6b6258; --c-action: #a3261b; --c-bonus: #a65300; --c-react: #1f5fa8; --c-legend: #6b3fa0; }
+:root[data-theme="dark"] #sb { --sbg: #1b1917; --line: #3a3532; --panel: #242120; --accent-soft: #3a2723; --card: #262320; --rowhl: #36302b; --rule: #c4533f;
+  --c-trait: #b8ada0; --c-action: #ef8a78; --c-bonus: #f0a860; --c-react: #7fb0ec; --c-legend: #c3a2ec; }
+#sb[hidden], #sbGrip[hidden] { display: none; }
+#sb .kinds { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; background: var(--chrome); border-bottom: 1px solid var(--chrome-line); letter-spacing: 0; word-spacing: 0; }
+#sb .kinds button { border: 1px solid var(--chrome-line); background: var(--bg); border-radius: 6px; padding: 3px 10px; cursor: pointer; font-size: .85em; }
+#sb .kinds button:hover { border-color: var(--accent); }
+#sb .kinds button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+:root[data-theme="dark"] #sb .kinds button.on { color: #1b1917; }
+#sb .sbe { color: var(--muted); padding: 16px; margin: 0; }
+#sb .sbc { margin: 10px; padding: 12px 16px; background: var(--card); border-top: 6px solid var(--rule); box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+#sb h2 { margin: 0; font-size: 1.5em; line-height: 1.2; color: var(--accent); letter-spacing: 0; }
+#sb h2 a { font: 600 14px system-ui, "Segoe UI", sans-serif; color: var(--accent); text-decoration: none; margin-left: 8px; white-space: nowrap; vertical-align: middle; }
+#sb h2 a:hover { text-decoration: underline; }
+#sb .meta { color: var(--muted); margin: 2px 0 8px; }
+#sb .line { margin: 2px 0; }
+#sb .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr)); gap: 8px; margin: 10px 0; }
+#sb .stat { border: 2px solid var(--line); border-radius: 8px; padding: 4px 8px; text-align: center; background: var(--panel); }
+#sb .stat.wide { grid-column: span 2; }
+#sb .stat .k, #sb .stat .s { display: block; font-size: .85em; color: var(--muted); }
+#sb .stat .k { font-weight: 700; }
+#sb .stat .v { display: block; font-size: 1.55em; font-weight: 700; line-height: 1.25; }
+#sb .stat.wide .v { font-size: 1em; padding-top: .3em; }
+#sb .eabil { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center; margin: 8px 0; }
+#sb .eabil div { background: var(--accent-soft); border-radius: 6px; padding: 2px 0; }
+#sb .eabil .k, #sb .eabil .s { display: block; font-size: .85em; }
+#sb .eabil .k { font-weight: 700; } #sb .eabil .s { color: var(--muted); }
+#sb .eabil .m { display: block; font-size: 1.35em; font-weight: 700; line-height: 1.2; }
+#sb .dmnote { margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
+#sb .esec { margin: 16px 0 0; padding: 4px 0 2px 12px; border-left: 5px solid var(--sc); }
+#sb .esec h3 { font-size: 1.1em; color: var(--sc); margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+#sb .esec p { margin: 0 0 10px; padding: 3px 6px; border-radius: 4px; }
+#sb .esec p:hover { background: var(--rowhl); }
+#sb .esec .in { display: block; font-weight: 700; }
+#sb .s-trait { --sc: var(--c-trait); } #sb .s-action { --sc: var(--c-action); } #sb .s-bonus { --sc: var(--c-bonus); }
+#sb .s-react { --sc: var(--c-react); } #sb .s-legend { --sc: var(--c-legend); }
+#sb .lbl, #sb .num { font-weight: 700; }
+#sb .dmg { --dc: var(--accent); color: var(--dc); font-weight: 700; white-space: nowrap; padding: 0 .3em; border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--dc) 40%, transparent); background: color-mix(in srgb, var(--dc) 13%, transparent); }
+#sb .dmg .di { font-size: .85em; margin-right: .2em; }
+#sb .d-acid { --dc: #465e00; } #sb .d-cold { --dc: #0b559e; } #sb .d-fire { --dc: #9d2d09; } #sb .d-force { --dc: #6a3fc0; }
+#sb .d-lightning { --dc: #725000; } #sb .d-necrotic { --dc: #5b2a6e; } #sb .d-poison { --dc: #246127; } #sb .d-psychic { --dc: #97295f; }
+#sb .d-radiant { --dc: #6e5200; } #sb .d-thunder { --dc: #006056; } #sb .d-bludgeoning, #sb .d-piercing, #sb .d-slashing { --dc: #55504a; }
+:root[data-theme="dark"] #sb .d-acid { --dc: #b5d65a; } :root[data-theme="dark"] #sb .d-cold { --dc: #7fb8f5; } :root[data-theme="dark"] #sb .d-fire { --dc: #ff8a5c; } :root[data-theme="dark"] #sb .d-force { --dc: #b79cf5; }
+:root[data-theme="dark"] #sb .d-lightning { --dc: #f2cc4a; } :root[data-theme="dark"] #sb .d-necrotic { --dc: #c79ad8; } :root[data-theme="dark"] #sb .d-poison { --dc: #7fcf83; } :root[data-theme="dark"] #sb .d-psychic { --dc: #f08cbd; }
+:root[data-theme="dark"] #sb .d-radiant { --dc: #f5d76e; } :root[data-theme="dark"] #sb .d-thunder { --dc: #5fd0c0; }
+:root[data-theme="dark"] #sb .d-bludgeoning, :root[data-theme="dark"] #sb .d-piercing, :root[data-theme="dark"] #sb .d-slashing { --dc: #c9c0b4; }
+#sb .more { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 6px; font-size: .9em; }
+#sb .more summary { cursor: pointer; color: var(--muted); font-weight: 700; }
 
 /* --- Easy Read (the default): bigger, more spaced text; the row under the mouse lights up --- */
 :root:not([data-theme="dark"]) body.easy { --bg: #fbfaf6; }
@@ -172,6 +253,14 @@ body.easy #pop { font-size: 18px; max-width: 600px; } body.easy #pop h4 { font-s
 #pop .acts button.primary { background: var(--sel); border-color: var(--sel); color: #fff; font-weight: 700; padding: 5px 18px; }
 :root[data-theme="dark"] #pop .acts button.primary { color: #0c1f13; }
 #pop .danger { color: #c62828; }
+/* hover card for a note: the whole text, one part per line */
+#tip { position: fixed; z-index: 25; background: var(--bg); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28); padding: 8px 14px 8px 10px; max-width: 34em; pointer-events: none;
+  font-family: Verdana, Tahoma, Arial, sans-serif; line-height: 1.5; }
+#tip[hidden] { display: none; }
+#tip .h { font-weight: 700; color: var(--muted); font-size: .85em; margin-bottom: 4px; }
+#tip ul { margin: 0; padding-left: 1.2em; }
+#tip li { font-weight: 700; }
 #toast { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 30; background: #222; color: #fff;
   padding: 10px 18px; border-radius: 8px; font-size: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.35); max-width: 90vw;
   display: flex; gap: 16px; align-items: center; }
@@ -183,25 +272,28 @@ body.easy #pop { font-size: 18px; max-width: 600px; } body.easy #pop h4 { font-s
 <body class="easy">
 <div id="bar" role="toolbar" aria-label="Commands">
   <button id="rollBtn" title="Roll initiative for enemies with an empty Roll: d20 + their bonus. Enemies of the same kind share one roll. Shift+click: one roll each."><i class="i">&#xE8B1;</i>Roll enemies</button>
-  <button id="sortBtn" title="Sort the rows by Roll, highest first (Ctrl+S). Same Roll: highest Dexterity first; same Dexterity: you roll a d20 each and type the results"><i class="i">&#xE8CB;</i>Sort</button>
+  <button id="sortBtn" title="Sort the rows by Roll, highest first (Ctrl+S), then hide the Roll and # columns (› top left brings them back). Same Roll: highest Dexterity first; same Dexterity: you roll a d20 each and type the results"><i class="i">&#xE8CB;</i>Sort</button>
   <span class="sep"></span>
   <button id="addEnemy" title="Add an enemy row. Type a monster name and AC, DC, HP and notes fill in."><i class="i">&#xE710;</i>Add enemy</button>
   <button id="addAlly" title="Add a row for a player, companion or friendly NPC"><i class="i">&#xE710;</i>Add ally</button>
   <span class="sep"></span>
   <button id="importBtn" title="Open an encounter .json file (Export JSON… in the Encounter Builder) and make sheets from its battles. You can also drop the file on this window."><i class="i">&#xE8B5;</i>Import encounter</button>
   <input type="file" id="encFile" accept=".json,application/json" hidden>
-  <button id="resetBtn" title="Clear rolls, damage, healing and conditions in this sheet. The rows stay."><i class="i">&#xE72C;</i>Reset sheet</button>
+  <button id="resetBtn" title="Clear rolls, damage, healing, temp HP, conditions, uses and death saves in this sheet. The rows stay."><i class="i">&#xE72C;</i>Reset sheet</button>
   <button id="undoBtn" title="Undo (Ctrl+Z)"><i class="i">&#xE7A7;</i>Undo</button>
   <span class="sp"></span>
+  <button id="sbBtn" aria-pressed="false" title="Show the statblock of the enemy you click, on the right. Drag its left edge to make it wider."><i class="i">&#xE736;</i>Statblock</button>
+  <span class="sep"></span>
   <button id="szDown" title="Smaller text (Ctrl+minus)" aria-label="Smaller text">A−</button><span id="sizeTxt"></span><button id="szUp" title="Bigger text (Ctrl+plus)" aria-label="Bigger text">A+</button>
   <span class="sep"></span>
   <button id="easyBtn" aria-pressed="false"><i class="i">&#xE8D2;</i>Compact mode</button>
   <button id="themeBtn"></button>
 </div>
-<div id="wrap"><table id="sheet"></table></div>
+<div id="main"><div id="wrap"><table id="sheet"></table></div><div id="sbGrip" hidden title="Drag to make the statblock wider or narrower"></div><aside id="sb" hidden aria-label="Statblock"></aside></div>
 <div id="tabs"></div>
 <div id="pop" hidden></div>
 <div id="toast" hidden></div>
+<div id="tip" hidden role="tooltip"></div>
 <datalist id="mlist"></datalist>
 
 <script>
@@ -223,7 +315,9 @@ function inkFor(hex) {
 const colourName = hex => (COLOURS.find(c => c[1] === hex) || [""])[0];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const newRow = (kind, o = {}) => ({ id: uid(), kind, roll: "", name: "", ac: "", dc: "", mhp: "", cond: [], conc: false,
-  dmg: [], heal: [], note2: "", ddb: "", mid: "", init: "", dex: "", ...o });
+  dmg: [], heal: [], note2: "", ddb: "", mid: "", init: "", dex: "", thps: [], used: {}, ds: { s: 0, f: 0 }, ...o });
+// what a fight changes on a row (Reset sheet and Copy row start these over)
+const fresh = () => ({ roll: "", dmg: [], heal: [], cond: [], conc: false, tie: undefined, noDex: undefined, thps: [], used: {}, ds: { s: 0, f: 0 } });
 const newSheet = (title, rows = []) => ({ id: uid(), title, rows });
 
 // ---------- state (saved in the browser storage, so it survives closing the window) ----------
@@ -232,6 +326,9 @@ function load() {
   let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!s || !Array.isArray(s.sheets) || !s.sheets.length) s = { sheets: [newSheet("1 Strid")], cur: 0 };
   s.sheets.forEach(sh => { sh.rows = (sh.rows || []).map(r => newRow(r.kind === "party" ? "party" : "enemy", r)); delete sh.turn; delete sh.round; });
+  s.sheets.forEach(sh => sh.rows.forEach(r => {   // saved before THP kept every grant: one THP value and where it started
+    if (r.thp !== undefined) { if (String(r.thp).trim() && !r.thps.length) r.thps = [{ v: r.thp, at: r.thpAt | 0 }]; delete r.thp; delete r.thpAt; }
+  }));
   s.cur = Math.min(Math.max(0, s.cur | 0), s.sheets.length - 1);
   return s;
 }
@@ -272,12 +369,34 @@ function num(v) {
   return t;
 }
 const sum = a => a.reduce((t, v) => { const n = num(v); return Number.isFinite(n) ? t + n : t; }, 0);
+const filled = a => { let i = a.length; while (i && !String(a[i - 1] ?? "").trim()) i--; return i; };   // cells up to the last value
+// THP: each grant is kept with where it came in the damage cells ({ v: value, at: damage cells filled then}).
+// Going through the damage in order, a hit comes off the THP the creature has at that moment first. A new grant
+// replaces what is left of the old one (THP don't add up), and what the old one already took stays taken.
+function thpRun(r) {
+  let temp = 0, taken = 0, g = 0;
+  const grants = r.thps || [], n = Math.max(r.dmg.length, ...grants.map(x => x.at));
+  for (let i = 0; i <= n; i++) {
+    while (g < grants.length && grants[g].at <= i) temp = Math.max(0, num(grants[g++].v) || 0);
+    const d = num(r.dmg[i]);
+    if (i < r.dmg.length && Number.isFinite(d) && d > 0) { const t = Math.min(temp, d); temp -= t; taken += t; }
+  }
+  return { temp, taken };
+}
+const thpLast = r => r.thps.length ? String(r.thps[r.thps.length - 1].v ?? "") : "";
+// typing in the THP cell: a new grant, or (no damage since the last grant) a change to it
+function giveThp(r, v) {
+  const at = filled(r.dmg), last = r.thps[r.thps.length - 1];
+  if (last && last.at === at) { if (String(v).trim() || r.thps.length > 1) last.v = v; else r.thps.pop(); }
+  else r.thps.push({ v, at });
+}
 function calc(r) {
-  const net = sum(r.dmg) - sum(r.heal), mhp = num(r.mhp);
+  const { temp, taken } = thpRun(r);
+  const net = sum(r.dmg) - taken - sum(r.heal), mhp = num(r.mhp);
   const chp = Number.isFinite(mhp) ? mhp - net : null;
   let cls = "hp-blank";
   if (chp !== null) cls = chp <= 0 ? "hp-down" : chp <= mhp / 2 ? "hp-low" : chp < mhp ? "hp-hurt" : chp === mhp ? "hp-full" : "hp-over";
-  return { net, chp, cls, down: r.kind === "enemy" && chp !== null && chp <= 0 };
+  return { net, chp, cls, temp, down: r.kind === "enemy" && chp !== null && chp <= 0 };
 }
 function rankOf(r, rows) {
   const v = num(r.roll); if (!Number.isFinite(v)) return "";
@@ -329,30 +448,181 @@ function enemyRows(e) {
   return Array.from({ length: cnt }, (_, i) => newRow("enemy", { ...f, name: cnt === 1 ? base : `${base} ${i + 1}` }));
 }
 
+// ---------- limited uses, read from the statblock: Legendary Resistance (3/Day), Legendary actions, X/Day, Recharge ----------
+const usesCache = new Map();
+function usesOf(r) {
+  const m = r.mid && MON && MON[r.mid]; if (!m) return [];
+  if (usesCache.has(r.mid)) return usesCache.get(r.mid);
+  const out = [], add = u => { if (u.max > 0 && !out.some(o => o.key === u.key)) out.push(u); };
+  for (const s of m.sections || []) for (const [n, t] of s.items || []) {
+    const name = String(n || ""), text = String(t || ""), base = name.replace(/\s*\(.*$/, "").trim();
+    let x;
+    if (/^Legendary Action Uses$/i.test(name) && (x = text.match(/^\s*(\d+)/)))   // 2024: "3 (4 in Lair). Immediately after…"
+      add({ key: "Legendary actions", label: "Leg. act.", max: +x[1], tip: `Legendary actions: ${text}` });
+    else if ((x = text.match(/can take (\d+) legendary actions/i)))                 // 2014 wording
+      add({ key: "Legendary actions", label: "Leg. act.", max: +x[1], tip: `Legendary actions: ${text}` });
+    else if ((x = name.match(/\((\d+)\/Day/i)))
+      add({ key: base, label: /^Legendary Resistance$/i.test(base) ? "Leg. res." : base, max: +x[1], tip: `${name}: ${text}` });
+    else if ((x = name.match(/\(Recharge (\d)(?:\s*[–-]\s*(\d))?\)/i)))
+      add({ key: base, label: base, max: 1, rech: x[1] === "6" ? "6" : `${x[1]}–6`, tip: `${name}: after using it, roll a d6 at the start of each of its turns; on ${x[1] === "6" ? "a 6" : x[1] + "–6"} it can use it again.` });
+    else if (/\(Recharge after a Short or Long Rest\)/i.test(name))
+      add({ key: base, label: base, max: 1, tip: `${name}: ${text}` });
+  }
+  usesCache.set(r.mid, out);
+  return out;
+}
+
+// ---------- the statblock panel (same look as Easy Read in the Encounter Builder) ----------
+const SEC = [[/legendary/i, "legend", "★"], [/bonus/i, "bonus", "⚡"], [/reaction/i, "react", "↺"], [/action/i, "action", "⚔"], [/trait/i, "trait", "◆"]];
+const KEEP_DETAIL = /saving|resist|immun|vulnerab|condition/i;   // shown up front; the rest folds away
+const DMG_ICON = { Acid: "🧪", Bludgeoning: "🔨", Cold: "❄️", Fire: "🔥", Force: "✴️", Lightning: "⚡", Necrotic: "💀",
+  Piercing: "🏹", Poison: "☠️", Psychic: "🧠", Radiant: "☀️", Slashing: "🗡️", Thunder: "💥" };
+const DMG_RE = new RegExp(`\\b(${Object.keys(DMG_ICON).join("|")})\\b`, "g");
+const dmgChips = h => h.replace(DMG_RE, t => `<span class="dmg d-${t.toLowerCase()}"><span class="di" aria-hidden="true">${DMG_ICON[t]}</span>${t}</span>`);
+const lead = v => { const s = String(v ?? ""); const mm = s.match(/^\s*([+−-]?\d+)\s*(.*)$/); return mm ? [mm[1], mm[2]] : [s, ""]; };
+function fmtEasy(t) {
+  let h = dmgChips(esc(t));
+  h = h.replace(/\d+ \((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)/g, '<b class="num">$1</b>');   // dice only, no average
+  h = h.replace(/\bDC (\d+)/g, '<b class="num">DC $1</b>');
+  h = h.replace(/(^|[\s(])([+−-]\d+)(?=[\s,).]|$)/g, '$1<b class="num">$2</b>');
+  h = h.replace(/((?:Melee or Ranged|Melee|Ranged) Attack Roll:|(?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:)/g, '<b class="lbl">$1</b>');
+  return h.replace(/\b(Hit or Miss:|Hit:|Failure or Success:|First Failure:|Second Failure:|Failure:|Success:|Trigger:|Response:)/g,
+    (m, l, off) => (off ? "<br>" : "") + `<b class="lbl">${l}</b>`);
+}
+function statblockHtml(id) {
+  const m = MON[id], tr = m.tracker || {};
+  const line = (label, val) => val != null && val !== "" ? `<p class="line"><b>${esc(label)}</b> ${dmgChips(esc(val))}</p>` : "";
+  const abil = [...(m.abilities || "").matchAll(/(STR|DEX|CON|INT|WIS|CHA)\s+(\d+)\s*\(([^)]+)\)/g)];
+  const abilHtml = abil.length === 6
+    ? `<div class="eabil">${abil.map(a => `<div><span class="k">${a[1]}</span><span class="m">${esc(a[3])}</span><span class="s">${a[2]}</span></div>`).join("")}</div>`
+    : `<p class="line">${esc(m.abilities)}</p>`;
+  const all = (m.sections || []).flatMap(s => (s.items || []).map(i => i[1] || "")).join(" ");
+  const uniq = re => [...new Set([...all.matchAll(re)].map(a => a[1] || a[2]))];
+  const hits = uniq(/Attack Roll:\s*([+−-]?\d+)|([+−-]\d+)\s+to hit/gi).sort((a, b) => parseInt(b) - parseInt(a)).slice(0, 3);
+  const dcs = tr.dc != null && tr.dc !== "" ? [String(tr.dc)] : uniq(/\bDC (\d+)/g).sort((a, b) => b - a).slice(0, 3);
+  const stat = (k, v, wide) => {
+    if (v == null || v === "") return "";
+    const [big, small] = wide ? [v, ""] : lead(v);
+    return `<div class="stat${wide ? " wide" : ""}"><span class="k">${k}</span><span class="v">${esc(big)}</span>${small ? `<span class="s">${esc(small)}</span>` : ""}</div>`;
+  };
+  const dets = m.details || [], keep = dets.filter(([l]) => KEEP_DETAIL.test(l)), rest = dets.filter(([l]) => !KEEP_DETAIL.test(l));
+  const secs = (m.sections || []).map(s => {
+    const [, cls, icon] = SEC.find(([re]) => re.test(s.h)) || [null, "trait", "◆"];
+    return `<section class="esec s-${cls}"><h3><span aria-hidden="true">${icon}</span>${esc(s.h)}</h3>
+      ${(s.items || []).map(([n, t]) => `<p>${n ? `<span class="in">${esc(n).replace(/\((Recharge \d(?:\s*[–-]\s*\d)?)\)/i, "($1 on a 1d6)")}</span>` : ""}${fmtEasy(t)}</p>`).join("")}</section>`;
+  }).join("");
+  return `<article class="sbc">
+    <h2>${esc(m.name)}${m.ddb ? `<a href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
+    <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""} · CR ${esc(m.cr)}${m.xp != null ? ` (${Number(m.xp).toLocaleString()} XP)` : ""}</div>
+    <div class="stats">${stat("AC", m.ac)}${stat("HP", lead(m.hp)[0])}${stat("To hit", hits.join(" / "))}${stat("Save DC", dcs.join(" / "))}${stat("Initiative", lead(m.init)[0])}${stat("Speed", m.speed, true)}</div>
+    ${abilHtml}
+    ${keep.map(([l, v]) => line(l, v)).join("")}
+    ${m.dmNote ? `<div class="dmnote"><b>Tactics:</b> ${esc(m.dmNote)}</div>` : ""}
+    ${secs}
+    <details class="more"><summary>More info (skills, senses, languages…)</summary>${rest.map(([l, v]) => line(l, v)).join("")}${line("Languages", m.languages)}</details>
+  </article>`;
+}
+// the statblock shown: the kind of the enemy row last clicked; the buttons on top switch between the kinds on this sheet
+let sbMid = null, sbKey = "";
+function sheetKinds() {
+  const seen = new Map();
+  if (MON) for (const r of sheet().rows) if (r.kind === "enemy" && MON[r.mid] && !seen.has(r.mid)) seen.set(r.mid, MON[r.mid].trackerName || MON[r.mid].name);
+  return [...seen];
+}
+function renderSb() {
+  const el = $("sb");
+  el.hidden = $("sbGrip").hidden = !view.sb;
+  if (!view.sb) { sbKey = ""; return; }
+  const kinds = sheetKinds();
+  if (!kinds.some(([k]) => k === sbMid)) sbMid = kinds.length ? kinds[0][0] : null;
+  const key = JSON.stringify([sbMid, kinds, !!MON]);
+  if (key === sbKey) return;   // unchanged: keep where it is scrolled to
+  sbKey = key;
+  el.innerHTML = !MON ? `<p class="sbe">The monster library is not loaded, so there are no statblocks. Keep this page in the tools folder, next to the EncounterBuilder folder.</p>`
+    : !kinds.length ? `<p class="sbe">No monsters on this sheet. Enemy rows with a monster name show their statblock here.</p>`
+    : (kinds.length > 1 ? `<div class="kinds">${kinds.map(([k, n]) => `<button data-mid="${esc(k)}" class="${k === sbMid ? "on" : ""}">${esc(n)}</button>`).join("")}</div>` : "") + statblockHtml(sbMid);
+  el.scrollTop = 0;
+}
+function showSbFor(r) {
+  if (r && r.kind === "enemy" && MON && MON[r.mid] && r.mid !== sbMid) { sbMid = r.mid; renderSb(); }
+}
+
+// ---------- Notes and Condition: as wide as their longest text (at least the header word, at most the old width) ----------
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textPx(t, fs, bold) {   // width of the text in the sheet's font, in px
+  const easy = view.easy;
+  measureCtx.font = `${bold ? 700 : 400} ${fs}px ${easy ? "Verdana, Tahoma, Arial, sans-serif" : '"Atkinson Hyperlegible", Verdana, Tahoma, Arial, sans-serif'}`;
+  const spaces = (t.match(/ /g) || []).length;
+  return measureCtx.measureText(t).width + (easy ? (t.length * .05 + spaces * .16) * fs : 0);
+}
+// px -> column width in spreadsheet characters (the unit of w)
+function toW(px, max) {
+  const fs = view.easy ? view.easySize : view.classicSize, u = fs * (view.easy ? .64 : .525);
+  return Math.min(max, Math.max(4, Math.ceil(((px - .35 * fs) / u) * 4) / 4));
+}
+const headPx = h => textPx(h, (view.easy ? view.easySize * .9 : view.classicSize), true) + 10;
+function notesW(rows) {
+  const fs = view.easy ? view.easySize : view.classicSize;
+  return toW(Math.max(headPx("Notes"), ...rows.map(r => textPx(String(r.note2 || ""), fs, true) + 10)), 20);
+}
+function condW(rows) {   // Easy Read: chips (wrapping in the cell); Compact: "Prone, Poisoned"
+  const fs = view.easy ? view.easySize : view.classicSize;
+  const px = r => !r.cond.length ? 0 : view.easy
+    ? textPx(r.cond.join(" "), fs * .85, true) + r.cond.length * (.7 * .85 * fs + 6) + 10
+    : textPx(r.cond.join(", "), fs, false) + 10;
+  return toW(Math.max(headPx("Condition"), ...rows.map(px)), 15.75);
+}
+// after typing a note or picking a condition: widen (or narrow) the column without redrawing the sheet, so the cursor stays put
+function fitCol(k) {
+  const i = COLS.findIndex(c => c.k === k); if (i < 0) return;
+  const w = (k === "note2" ? notesW : condW)(sheet().rows);
+  if (COLS[i].w === w) return;
+  COLS[i].w = w;
+  const col = $("sheet").querySelectorAll("colgroup col")[i + 1];
+  if (col) col.style.width = `calc(${w} * var(--u) + .35em)`;
+}
+
 // ---------- columns ----------
 // w = width in spreadsheet characters (same as the xlsx), k = field, t = kind of cell
 function columns() {
+  const hide = !!sheet().hideInit;   // Roll and # hidden (after Sort): the order is set, they only take room
   const rows = sheet().rows, used = f => Math.max(0, ...rows.map(r => { let i = r[f].length; while (i && !String(r[f][i - 1] ?? "").trim()) i--; return i; }));
   const nd = used("dmg") + 1, nh = used("heal") + 1;   // always one empty column to type in
   const group = (f, n, long, short, cls, hcls, tip) => Array.from({ length: n }, (_, i) => ({
     k: f + i, f, i, h: i ? "" : n >= 3 ? long : short, tip, span: i ? 0 : n, w: i ? 3.38 : 4.4, t: "in", cls, hcls }));
   return [
-    { k: "roll", tip: "Roll: initiative. Type what the dice show. Roll enemies fills the empty enemy rolls.", h: "Roll", w: 5.13, t: "in", cls: "r b roll fz fz1" },
-    { k: "rank", tip: "#: place in the initiative order (calculated). Monsters of one kind share a place.", h: "#", w: 5.13, t: "ro", cls: "c b grey fz fz2", hcls: "greyh" },
-    { k: "name", tip: "Name. Green: ally. Orange: enemy. Right-click a row to change its colour (an enemy's to match its miniature). Type a monster name and AC, DC, HP and notes fill in.", h: "Name", w: 21.5, t: "in", cls: "b nm fz fz3" },
+    ...(hide ? [] : [
+      { k: "roll", tip: "Roll: initiative. Type what the dice show. Roll enemies fills the empty enemy rolls.", h: "Roll", w: 5.13, t: "in", cls: "r b roll fz fz1" },
+      { k: "rank", tip: "#: place in the initiative order (calculated). Monsters of one kind share a place.", h: "#", w: 5.13, t: "ro", cls: "c b grey fz fz2", hcls: "greyh" }]),
+    { k: "name", tip: "Name. Green: ally. Orange: enemy. Right-click a row to change its colour (an enemy's to match its miniature). Type a monster name and AC, DC, HP and notes fill in.", h: "Name", w: 21.5, t: "in", cls: "b nm fz " + (hide ? "fz1" : "fz3") },
     { k: "ac", tip: "AC: Armor Class", h: "AC", w: 4, t: "in", cls: "r ac" },
     { k: "dc", tip: "DC: save DC of the creature's spells and abilities", h: "DC", w: 4.25, t: "in", cls: "r" },
     { k: "mhp", tip: "MHP: Max HP", h: "MHP", w: 5.13, t: "in", cls: "r" },
     { k: "chp", tip: "CHP: Current HP (calculated): Max HP minus damage plus healing. Green: full. Yellow: hurt. Red: half or less. Dark grey: 0 or below. Blue: above max.", h: "CHP", w: 6.25, t: "ro", cls: "r chp", hcls: "greyh" },
-    { k: "cond", tip: "Conditions: click a cell to pick them. You can also type others, like Bless or Hex.", h: "Conditions", w: 15.75, t: "cond", cls: "cond" },
+    { k: "thp", tip: "THP: temporary hit points. Type what the creature gets. Damage typed after that comes off the THP first, and this cell counts down. A new value replaces the old one (THP don't add up).", h: "THP", w: 4.25, t: "in", cls: "r b thp" },
     { k: "conc", tip: "Conc: concentrating. When it takes damage, the tracker shows the Constitution save DC.", h: "Conc", w: 4.63, t: "chk", cls: "c conc" },
+    { k: "cond", tip: "Condition: click a cell to pick conditions. The column grows when one is picked. You can also type others, like Bless or Hex.", h: "Condition", w: condW(rows), t: "cond", cls: "cond" },
     ...group("dmg", nd, "Damage Values", "Dmg", "c d", "dmgh", "Damage Values: damage taken, one hit per cell (7+5 works). A new empty column appears as you fill them."),
     ...group("heal", nh, "Heal Values", "Heal", "c h", "healh", "Heal Values: healing received, one per cell. A new empty column appears as you fill them."),
-    { k: "net", tip: "Net dmg: all damage minus all healing (calculated)", h: "Net dmg", w: 7.38, t: "ro", cls: "r grey", hcls: "greyh" },
-    { k: "note2", tip: "Notes: player name, initiative bonus, resistances and so on", h: "Notes", w: 20, t: "in", cls: "b" },
-    { k: "ddb", tip: "D&D Beyond: opens the monster's page", h: "D&D Beyond", w: 12, t: "link", cls: "link" },
+    { k: "net", tip: "Net dmg: all damage minus all healing (calculated). Damage that the THP took is not counted.", h: "Net dmg", w: 7.38, t: "ro", cls: "r grey", hcls: "greyh" },
+    { k: "note2", tip: "Notes: player name, initiative bonus, resistances and so on. The column grows with the longest note. Hover a note to read all of it, each part (split at commas) on its own line.", h: "Notes", w: notesW(rows), t: "in", cls: "b note" },
+    { k: "ddb", tip: "DDB: opens the monster's page on D&D Beyond", h: "DDB", w: 4.25, t: "link", cls: "c link" },
+    // always there, far right: enemies' Uses, allies' Death saves
+    { k: "uses", t: "uses", cls: "uses", w: 17, hcls: "wrap", h: "Uses / Death saves",
+      tip: "Uses (enemies): Legendary Resistance, Legendary actions, X/Day and Recharge, from the statblock. Click a box to tick it off. Click the name to clear its boxes (Legendary actions come back at the start of the monster's turn; a Recharge when the d6 says so). Death saves (allies): ✓ successes, ✗ failures. Click a box to tick it. Healing clears them." },
   ];
 }
+// tick boxes: n boxes, the first `used` of them ticked; clicking box i ticks up to it, or unticks it if it was the last ticked
+const boxes = (n, used, attrs, cls, mark, what) => Array.from({ length: n }, (_, i) =>
+  `<button class="bx ${cls}${i < used ? " on" : ""}" ${attrs} data-i="${i}" aria-pressed="${i < used}" aria-label="${esc(what)} ${i + 1}">${i < used ? mark : ""}</button>`).join("");
+const usesHtml = r => usesOf(r).map(u => {
+  const used = Math.min(u.max, r.used[u.key] | 0), a = `data-k="use" data-u="${esc(u.key)}"`;
+  return `<span class="ug${used >= u.max ? " out" : ""}" title="${esc(u.tip)}"><button class="ul" ${a} data-i="-1">${esc(u.label)}</button>${u.rech   // a Recharge: one box that shows the d6 range
+    ? `<button class="bx rc${used ? " on" : ""}" ${a} data-i="0" aria-pressed="${!!used}" aria-label="${esc(u.label)} used">${u.rech}</button>`
+    : boxes(u.max, used, a, "", "✕", u.label)}</span>`;
+}).join("");
+const dsHtml = r => `<span class="dsg s" title="Death save successes. Three: stable."><span class="lab" aria-hidden="true">✓</span>${boxes(3, r.ds.s, `data-k="ds" data-t="s"`, "s", "✓", "Success")}</span>`
+  + `<span class="dsg f" title="Death save failures. Three: dead."><span class="lab" aria-hidden="true">✗</span>${boxes(3, r.ds.f, `data-k="ds" data-t="f"`, "f", "✗", "Failure")}</span>`;
 const getVal = (r, c) => c.f ? (r[c.f][c.i] ?? "") : r[c.k];
 function setVal(r, c, v) {
   if (c.f) { r[c.f][c.i] = v; for (let j = 0; j < c.i; j++) r[c.f][j] ??= ""; } else r[c.k] = v;
@@ -362,17 +632,20 @@ const condHtml = r => r.cond.length
   : "";
 
 // ---------- drawing ----------
-let COLS = [];
+let COLS = [], LAYOUT = "";
+// the columns the sheet is drawn with (damage and heal columns come and go)
+const layout = () => columns().map(c => c.k).join();
 function render(focus) {
   const s = sheet(), rows = s.rows;
-  COLS = columns();
+  COLS = columns(); LAYOUT = layout();
   const colg = `<colgroup><col style="width:calc(3.4 * var(--u) + .35em)">${COLS.map(c => `<col style="width:calc(${c.w} * var(--u) + .35em)">`).join("")}</colgroup>`;
-  const head = `<thead><tr><th class="gut fz fz0" title="Row number. Click it, or right-click the row, for the miniature colour, copy, move and delete."></th>${COLS.filter(c => c.span !== 0).map(c =>
+  const hide = !!s.hideInit;
+  const head = `<thead><tr><th class="gut fz fz0 tgl"><button id="initTgl" aria-label="${hide ? "Show" : "Hide"} the Roll and # columns" title="${hide ? "Show the Roll and # columns" : "Hide the Roll and # columns (Sort hides them by itself)"}">${hide ? "›" : "‹"}</button></th>${COLS.filter(c => c.span !== 0).map(c =>
     `<th class="${c.hcls || ""}${/fz/.test(c.cls) ? " fz " + c.cls.match(/fz\d/)[0] : ""}"${c.span ? ` colspan="${c.span}"` : ""}${c.tip ? ` title="${esc(c.tip)}"` : ""}>${esc(c.h)}</th>`).join("")}</tr></thead>`;
   const body = rows.map((r, n) => {
     const x = calc(r);
     return `<tr data-id="${r.id}" class="${r.kind}${x.down ? " down" : ""}">
-      <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for miniature colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
+      <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
   }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. Click <b>Import encounter</b> to open an encounter .json file (<b>Export JSON…</b> in the Encounter Builder) and make sheets from its battles, or <b>Add enemy</b> / <b>Add ally</b> to add rows by hand.</td></tr>`;
   $("sheet").innerHTML = colg + head + `<tbody>${body}</tbody>`;
   $("tabs").innerHTML = state.sheets.map((sh, i) =>
@@ -381,6 +654,7 @@ function render(focus) {
     + `<button class="x" id="delSheet" title="Delete this sheet (the last one leaves an empty sheet)" aria-label="Delete sheet"><i class="i">&#xE74D;</i></button>`
     + `<span class="hint">Enter moves down · Tab moves right · type 7+5 in a damage cell · double-click a tab to rename it, drag it to move it</span>`;
   if (focus) focusCell(focus.id, focus.k);
+  renderSb();
 }
 function cellHtml(r, c, x, rows) {
   const v = getVal(r, c);
@@ -390,7 +664,10 @@ function cellHtml(r, c, x, rows) {
   }
   if (c.t === "chk") return `<td class="${c.cls}"><input type="checkbox" data-k="conc"${r.conc ? " checked" : ""} title="Concentrating"></td>`;
   if (c.t === "cond") return `<td class="${c.cls}"><button data-k="cond" title="${esc(r.cond.join(", ") || "Click to set conditions")}">${condHtml(r)}</button></td>`;
-  if (c.t === "link") return `<td class="${c.cls}">${r.ddb ? `<a href="${esc(r.ddb)}" target="_blank" rel="noopener" tabindex="-1">D&amp;D Beyond</a>` : ""}</td>`;
+  if (c.t === "link") return `<td class="${c.cls}">${r.ddb ? `<a href="${esc(r.ddb)}" target="_blank" rel="noopener" tabindex="-1" title="Open on D&amp;D Beyond">↗</a>` : ""}</td>`;
+  if (c.t === "uses") return `<td class="${c.cls}">${r.kind === "party" ? dsHtml(r) : usesHtml(r)}</td>`;
+  if (c.k === "thp") { const bad = Number.isNaN(num(thpLast(r)));
+    return `<td class="${c.cls}${bad ? " bad" : ""}"><input data-k="thp" value="${bad ? esc(thpLast(r)) : x.temp || ""}" spellcheck="false" autocomplete="off"></td>`; }
   const bad = (c.f || ["roll", "ac", "mhp"].includes(c.k)) && Number.isNaN(num(v)) ? " bad" : "";
   const extra = c.k === "name" ? ` list="${r.kind === "enemy" ? "mlist" : ""}" placeholder="${r.kind === "enemy" ? "monster name" : "name"}"` : "";
   const paint = c.k === "name" && r.color
@@ -406,6 +683,8 @@ function refresh() {
     tr.classList.toggle("down", x.down);
     const set = (k, val, cls) => { const td = tr.querySelector(`td[data-c="${k}"]`); if (td) { td.textContent = val; if (cls) td.className = td.className.replace(/\bhp-\w+/, cls); } };
     set("rank", rankOf(r, s.rows)); set("chp", x.chp ?? "", x.cls); set("net", x.net || "");
+    const t = tr.querySelector("input[data-k=thp]");
+    if (t && t !== document.activeElement && !Number.isNaN(num(thpLast(r)))) t.value = x.temp || "";   // THP left after the damage
   });
 }
 function focusCell(id, k) {
@@ -419,19 +698,24 @@ function focusedCell() {
 
 // ---------- typing in cells ----------
 const grid = $("sheet");
-let editSnap = null, edited = false, focusVal = "";
+let editSnap = null, edited = false, focusVal = "", focusChp = null;
 grid.addEventListener("focusin", e => {
-  const el = e.target; if (!el.dataset.k) return;
+  const el = e.target, tr = el.closest("tr[data-id]");
+  if (tr) showSbFor(rowById(tr.dataset.id));
+  if (!el.dataset.k) return;
   editSnap = JSON.stringify(state); edited = false; focusVal = el.value ?? "";
+  const r = tr && rowById(tr.dataset.id); focusChp = r ? calc(r).chp : null;
   if (el.select && el.type !== "checkbox") el.select();
 });
 grid.addEventListener("input", e => {
-  const el = e.target, k = el.dataset.k; if (!k || el.type === "checkbox") return;
+  const el = e.target, k = el.dataset.k; if (!k || el.type === "checkbox" || el.tagName !== "INPUT") return;
   const r = rowById(el.closest("tr").dataset.id), c = COLS.find(c => c.k === k); if (!r || !c) return;
   if (!edited) { undoStack.push(editSnap); edited = true; }
-  setVal(r, c, el.value);
+  if (k === "thp") giveThp(r, el.value);   // only damage typed from now on comes off it
+  else setVal(r, c, el.value);
   if (k === "roll") { delete r.tie; delete r.noDex; }
-  el.closest("td").classList.toggle("bad", (c.f || ["roll", "ac", "mhp"].includes(k)) && Number.isNaN(num(el.value)));
+  if (k === "note2") { fitCol("note2"); hideTip(); }
+  el.closest("td").classList.toggle("bad", (c.f || ["roll", "ac", "mhp", "thp"].includes(k)) && Number.isNaN(num(el.value)));
   refresh(); save();
 });
 grid.addEventListener("change", e => {
@@ -442,8 +726,16 @@ grid.addEventListener("change", e => {
   if (["name", "note2", "ac", "mhp"].includes(k)) remember(r);
   const c = COLS.find(c => c.k === k);
   if (c && c.f === "dmg" && r.conc) { const d = num(el.value); if (d > 0) toast(`<b>${esc(r.name || "This one")}</b> is concentrating: Constitution save <b>DC ${Math.min(30, Math.max(10, Math.floor(d / 2)))}</b>`); }
+  // death saves (allies): damage at 0 HP is a failure; any healing clears them
+  if (c && c.f === "dmg" && r.kind === "party" && (focusChp !== null ? focusChp <= 0 : r.ds.s + r.ds.f > 0) && num(el.value) > 0 && r.ds.f < 3)
+    toast(`<b>${esc(r.name || "This one")}</b> takes damage at 0 HP: <b>one death save failure</b> (two on a Critical Hit). Tick it under Death saves.`);
+  // (without Max HP: any healing gets them up)
+  if (c && c.f === "heal" && r.kind === "party" && (r.ds.s || r.ds.f) && (calc(r).chp !== null ? calc(r).chp > 0 : num(el.value) > 0)) {
+    r.ds = { s: 0, f: 0 }; save(); setTimeout(() => render(focusedCell()));
+    toast(`<b>${esc(r.name || "This one")}</b> is back above 0 HP: death saves cleared`, true);
+  }
   // a damage or heal value was added or cleared: one more or one less column (after the cursor has moved on)
-  if (c && c.f && columns().filter(o => o.f === c.f).length !== COLS.filter(o => o.f === c.f).length) setTimeout(() => render(focusedCell()));
+  if (layout() !== LAYOUT) setTimeout(() => render(focusedCell()));
 });
 function fillFromMonster(r, tr) {
   if (!MON) return;
@@ -509,6 +801,9 @@ grid.addEventListener("contextmenu", e => {
   openRowMenu(rowById(tr.dataset.id), { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
 });
 grid.addEventListener("click", e => {
+  if (e.target.closest("#initTgl")) { sheet().hideInit = !sheet().hideInit; save(); render(focusedCell()); return; }
+  const tr = e.target.closest("tbody tr[data-id]"); if (tr) showSbFor(rowById(tr.dataset.id));
+  const bx = e.target.closest("button[data-k=use], button[data-k=ds]"); if (bx) { tick(rowById(bx.closest("tr").dataset.id), bx); return; }
   const cb = e.target.closest("button[data-k=cond]"); if (cb) { openConditions(rowById(cb.closest("tr").dataset.id), cb); return; }
   const g = e.target.closest("tbody th.gut"); if (g) openRowMenu(rowById(g.closest("tr").dataset.id), g);
 });
@@ -538,6 +833,7 @@ function setConditions(r, list) {
   snap(); r.cond = list; save();
   const tr = grid.querySelector(`tr[data-id="${CSS.escape(r.id)}"]`), b = tr && tr.querySelector("button[data-k=cond]");
   if (b) { b.innerHTML = condHtml(r); b.title = r.cond.join(", ") || "Click to set conditions"; }
+  fitCol("cond");
 }
 pop.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !popFor) return;
@@ -607,7 +903,24 @@ function copyRow(r, rows) {
   const base = r.name.replace(/\s+\d{1,2}$/, "").trim();
   let n = 1;
   for (const o of rows) { const m = o.name.trim().match(/^(.*?)\s+(\d{1,2})$/); if (o.name.trim() === base) n = Math.max(n, 1); if (m && m[1] === base) n = Math.max(n, +m[2]); }
-  return newRow(r.kind, { ...r, id: uid(), name: base ? `${base} ${n + 1}` : "", cond: [], conc: false, dmg: [], heal: [], tie: undefined, color: undefined });
+  return newRow(r.kind, { ...r, ...fresh(), roll: r.roll, id: uid(), name: base ? `${base} ${n + 1}` : "", color: undefined });
+}
+// a Uses or Death saves box was clicked
+function tick(r, b) {
+  if (!r) return;
+  snap();
+  const i = +b.dataset.i, to = (cur, n) => i < 0 ? 0 : i < cur ? i : Math.min(n, i + 1);
+  if (b.dataset.k === "ds") {
+    const t = b.dataset.t; r.ds = { ...r.ds, [t]: to(r.ds[t] | 0, 3) };
+    if (r.ds[t] === 3 && i === 2) toast(t === "s" ? `<b>${esc(r.name || "This one")}</b>: three successes, <b>stable</b> (still Unconscious at 0 HP)` : `<b>${esc(r.name || "This one")}</b>: three failures, <b>dead</b>`);
+  } else {
+    const k = b.dataset.u, u = usesOf(r).find(o => o.key === k); if (!u) return;
+    r.used = { ...r.used, [k]: to(r.used[k] | 0, u.max) };
+  }
+  save();
+  const td = b.closest("td"), sel = b.dataset.k === "ds" ? `[data-t="${b.dataset.t}"][data-i="${i}"]` : `[data-u="${CSS.escape(b.dataset.u)}"][data-i="${i}"]`;
+  td.innerHTML = b.dataset.k === "ds" ? dsHtml(r) : usesHtml(r);   // redraw just this cell, so the keyboard stays on the box
+  const again = td.querySelector(sel); if (again) again.focus();
 }
 
 // ---------- sorting and rolling ----------
@@ -707,6 +1020,8 @@ function applySort(groups) {
   const key = r => { const v = num(r.roll); return Number.isFinite(v) ? v : -Infinity; };
   s.rows = s.rows.map((r, i) => [r, i])
     .sort((a, b) => key(b[0]) - key(a[0]) || (place.get(a[0].id) ?? 0) - (place.get(b[0].id) ?? 0) || a[1] - b[1]).map(x => x[0]);
+  // the order is set: Roll and # only take room now (› top left brings them back)
+  if (s.rows.some(r => Number.isFinite(num(r.roll))) && !s.hideInit) { s.hideInit = true; toast("Sorted. Roll and # are hidden: <b>›</b> top left brings them back."); }
   save(); render(focusedCell());
   if (!result.length) { closePop(); return; }
   showPop(`<h4>Same Roll: who goes first</h4>${RULE}<div class="ties res">${result.map(g => `<div class="h">Roll ${g.roll}</div>` + g.order.map((u, i) => {
@@ -719,6 +1034,7 @@ function applySort(groups) {
 }
 function rollEnemies(each) {
   const s = sheet(), todo = s.rows.filter(r => r.kind === "enemy" && r.name.trim() && !String(r.roll).trim());
+  if (s.hideInit) { s.hideInit = false; save(); render(focusedCell()); }   // rolling: show Roll and # again
   if (!todo.length) { toast("Every enemy already has a Roll. Clear a Roll cell to roll it again."); return; }
   snap();
   const group = {}, d20 = () => 1 + Math.floor(Math.random() * 20);
@@ -799,7 +1115,14 @@ async function showImport(e, fromBrowser) {
     save(); closePop(); render();
   } };
 }
+// in a browser: the Encounter Builder's 📋 Tracker button leaves its encounter here (the desktop app sends a file instead)
+const IN_KEY = "combatTracker.incoming";
+function takeIncoming() {
+  let t = null; try { t = localStorage.getItem(IN_KEY); localStorage.removeItem(IN_KEY); } catch {}
+  if (t) openEncounterText(t, "The encounter from the Encounter Builder");
+}
 addEventListener("storage", e => {
+  if (e.key === IN_KEY && e.newValue) takeIncoming();
   if (e.key === ENC_KEY) $("importBtn").classList.add("has");        // the encounter changed in the Encounter Builder
   if (e.key === KEY && e.newValue) { state = load(); render(focusedCell()); }   // another tracker window
 });
@@ -852,6 +1175,34 @@ $("tabs").addEventListener("dblclick", e => {
   if (t && t.trim()) { snap(); sh.title = t.trim(); save(); render(); }
 });
 
+// ---------- hovering a note: the whole note, one part per line (split at commas and semicolons) ----------
+const tip = $("tip");
+let tipT = null, tipTd = null;
+const noteLines = t => String(t || "").split(/\s*;\s*|,\s+/).map(x => x.trim()).filter(Boolean);
+function hideTip() { clearTimeout(tipT); tipT = null; tipTd = null; tip.hidden = true; }
+function showTip(td) {
+  const tr = td.closest("tr[data-id]"), r = tr && rowById(tr.dataset.id), inp = td.querySelector("input");
+  if (!r || !inp || !pop.hidden) return;
+  const lines = noteLines(r.note2);
+  if (!lines.length || (lines.length < 2 && inp.scrollWidth <= inp.clientWidth)) return;   // short and all visible: nothing to add
+  tip.innerHTML = `<div class="h">${esc(r.name || "Notes")}</div><ul>${lines.map(l => `<li>${esc(l)}</li>`).join("")}</ul>`;
+  tip.hidden = false;
+  const a = td.getBoundingClientRect(), b = tip.getBoundingClientRect();
+  tip.style.left = Math.max(6, Math.min(innerWidth - b.width - 6, a.left)) + "px";
+  tip.style.top = (a.bottom + b.height + 6 < innerHeight ? a.bottom + 4 : Math.max(6, a.top - b.height - 4)) + "px";
+}
+grid.addEventListener("pointerover", e => {
+  const td = e.target.closest("td.note");
+  if (td === tipTd) return;
+  hideTip();
+  if (!td) return;
+  tipTd = td; tipT = setTimeout(() => showTip(td), 250);
+});
+grid.addEventListener("pointerleave", hideTip);
+$("wrap").addEventListener("scroll", hideTip);
+document.addEventListener("keydown", e => { if (e.key !== "Shift" && e.key !== "Control") hideTip(); }, true);
+document.addEventListener("pointerdown", hideTip, true);
+
 // ---------- toolbar ----------
 function addRow(kind) {
   snap();
@@ -868,18 +1219,24 @@ $("importBtn").onclick = openImport;
 $("undoBtn").onclick = undo;
 $("resetBtn").onclick = () => {
   snap();
-  sheet().rows.forEach(r => Object.assign(r, { roll: "", dmg: [], heal: [], cond: [], conc: false, tie: undefined, noDex: undefined }));
+  sheet().rows.forEach(r => Object.assign(r, fresh()));
+  sheet().hideInit = false;   // new fight: Roll and # are needed again
   save(); render(); toast(`Cleared ${esc(sheet().title)}`, true);
 };
 
 // text size and Easy Read (own settings: this window is usually on another screen than the Encounter Builder)
-let view = { easy: true, easySize: 19, classicSize: 13 };
+let view = { easy: true, easySize: 19, classicSize: 13, sb: false, sbW: 520 };
 try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY)) || {}); } catch {}
 function applyView() {
   document.body.classList.toggle("easy", view.easy);
   const fs = view.easy ? view.easySize : view.classicSize;
   $("sheet").style.setProperty("--fs", fs + "px");
   $("sizeTxt").textContent = fs + "px";
+  $("sb").style.fontSize = (view.easy ? Math.max(12, fs - 3) : fs) + "px";   // the statblock a little smaller than the sheet
+  $("sb").style.width = view.sbW + "px";
+  $("tip").style.fontSize = Math.round(view.easy ? fs * .9 : Math.max(13, fs)) + "px";
+  $("sbBtn").classList.toggle("on", view.sb);
+  $("sbBtn").setAttribute("aria-pressed", String(view.sb));
   $("easyBtn").classList.toggle("on", !view.easy);
   $("easyBtn").setAttribute("aria-pressed", String(!view.easy));
   $("easyBtn").title = view.easy ? "Smaller, tighter text: more rows fit on screen" : "Back to Easy Read: bigger, more spaced text";
@@ -892,6 +1249,15 @@ function size(d) {
 $("szDown").onclick = () => size(-1);
 $("szUp").onclick = () => size(1);
 $("easyBtn").onclick = () => { view.easy = !view.easy; applyView(); render(focusedCell()); };
+$("sbBtn").onclick = () => { view.sb = !view.sb; applyView(); renderSb(); };
+$("sb").addEventListener("click", e => { const b = e.target.closest("button[data-mid]"); if (b) { sbMid = b.dataset.mid; renderSb(); } });
+// drag the bar left of the statblock to make it wider or narrower
+$("sbGrip").addEventListener("pointerdown", e => {
+  const g = e.currentTarget; e.preventDefault(); g.setPointerCapture(e.pointerId);
+  const drag = ev => { view.sbW = Math.round(Math.max(300, Math.min(innerWidth * .7, innerWidth - ev.clientX - g.offsetWidth))); $("sb").style.width = view.sbW + "px"; };
+  const stop = () => { g.removeEventListener("pointermove", drag); g.removeEventListener("pointerup", stop); applyView(); };
+  g.addEventListener("pointermove", drag); g.addEventListener("pointerup", stop);
+});
 $("wrap").addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); size(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
 function themeLabel() {
   const dark = document.documentElement.dataset.theme === "dark";
@@ -920,7 +1286,8 @@ function toast(html, canUndo) {
 $("toast").onclick = e => { if (e.target.id === "toastUndo") undo(); $("toast").hidden = true; };
 
 applyView(); themeLabel(); render();
-loadMonsters();
+loadMonsters().then(m => { if (m) render(focusedCell()); });
+takeIncoming();   // the Uses column and the statblocks need the library
 </script>
 </body>
 </html>

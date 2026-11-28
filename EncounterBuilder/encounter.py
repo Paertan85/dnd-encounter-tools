@@ -5,16 +5,16 @@
   python encounter.py show  ID [ID ...] [--full]
   python encounter.py budget [--party Fighter,Rogue,Cleric,Wizard] ID:COUNT [ID:COUNT ...]
   python encounter.py budget --enc encounter.json
-  python encounter.py build encounter.json OUTDIR
-  python encounter.py tracker encounter.json [OUT.xlsx]   (tracker only; default: next to the json)
+  python encounter.py build encounter.json OUTDIR          (the Excel combat tracker, checked row by row)
+  python encounter.py tracker encounter.json [OUT.xlsx]   (the same tracker, no check; default: next to the json)
 
-Files are found next to this script: monsters.json (SRD 5.2), party.json, build_deck.py, build_tracker.py
+Files are found next to this script: monsters.json (SRD 5.2), party.json, build_tracker.py
 and template/CombatTracker.xlsx. Your own files go in a private folder, see PRIVATE_DIRS.
 """
 import argparse, difflib, json, os, re, subprocess, sys
 
 FROZEN = getattr(sys, 'frozen', False)  # running inside "Encounter Builder.exe" (PyInstaller)
-# CODE: where build_deck.py / build_tracker.py are (inside the exe when packed).
+# CODE: where build_tracker.py is (inside the exe when packed).
 # HERE: the EncounterBuilder data folder (monsters.json, party.json, template, _work); for the exe that is
 # the EncounterBuilder folder next to it, so the data files stay normal files you can edit.
 CODE = getattr(sys, '_MEIPASS', None) if FROZEN else os.path.dirname(os.path.abspath(__file__))
@@ -405,7 +405,7 @@ def run_step(script, args, out):
     if code:
         msg = (buf.getvalue() + '\n' + msg).strip()
         if re.search(r'EBUSY|EPERM|EACCES|PermissionError|Permission denied', msg):
-            sys.exit(f'Could not write {out}. Is it open in PowerPoint or Excel? Close it and try again.')
+            sys.exit(f'Could not write {out}. Is it open in Excel? Close it and try again.')
         sys.exit(f'{script} failed:\n' + msg[-2000:])
 
 
@@ -419,7 +419,6 @@ def remove_quietly(*paths):
 
 def cmd_build(a):
     ensure_openpyxl()
-    ensure_lib('pptx', 'python-pptx')
     import openpyxl
     M, P = load_monsters(), load_party()
     E = load_encounter(a.enc, M)
@@ -438,7 +437,6 @@ def cmd_build(a):
         bt.setdefault('xp', nearest_label(xp, b))
     a.outdir = a.outdir or os.path.dirname(os.path.abspath(a.enc))
     os.makedirs(a.outdir, exist_ok=True)
-    pptx = os.path.join(a.outdir, f'{session} - Encounters.pptx')
     xlsx = os.path.join(a.outdir, f'{session} - CombatTracker.xlsx')
     work = a.work or os.path.join(HERE, '_work')  # never the system temp (C:)
     os.makedirs(work, exist_ok=True)
@@ -449,7 +447,6 @@ def cmd_build(a):
             json.dump(slim, f, ensure_ascii=False)
         with open(enc_s, 'w', encoding='utf-8') as f:
             json.dump(E, f, ensure_ascii=False, indent=1)
-        run_step('build_deck.py', [mon_s, enc_s, pptx], pptx)
         run_step('build_tracker.py', [a.template, mon_s, enc_s, xlsx, '--library', lib_s], xlsx)
     finally:
         remove_quietly(mon_s, enc_s, lib_s)
@@ -490,8 +487,8 @@ def cmd_build(a):
         print(f"{bt['title']}: {bt['xp']} ({r})")
     session_report(results, b, party_day_budget(names, P))
     print('OK' if not problems else 'PROBLEMS:\n' + '\n'.join(problems))
-    print(pptx); print(xlsx)
-    return pptx, xlsx
+    print(xlsx)
+    return [xlsx]
 
 
 # ---------- tracker (from an encounter-builder export) ----------
@@ -549,7 +546,7 @@ def main():
     b.add_argument('--party', help='comma-separated names from party.json (default: party.json "default")')
     b.add_argument('--enc', help='check every battle in an encounter.json')
     b.set_defaults(fn=cmd_budget)
-    d = sp.add_parser('build', help='make pptx + xlsx and verify')
+    d = sp.add_parser('build', help='make the xlsx tracker and verify it')
     d.add_argument('enc'); d.add_argument('outdir', nargs='?', help='default: the folder of the json')
     d.add_argument('--template', default=TEMPLATE)
     d.add_argument('--work', help='work folder (default: _work next to this script)')

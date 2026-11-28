@@ -308,7 +308,7 @@ dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: 
   </select>
   <button id="reset" title="Clear filters">Reset</button>
   <button id="reload" title="Load a different monsters.json">Load file…</button>
-  <button id="trackerBtn" title="Open the Combat Tracker (initiative, HP, conditions) in its own window">📋 Tracker</button>
+  <button id="trackerBtn" title="Open the Combat Tracker (initiative, HP, conditions) in its own window and send it this encounter, if it changed since last time (Shift+click: send it anyway)">📋 Tracker</button>
   <span class="hright">
     <button id="themeBtn"></button>
     <span id="sizeCtl" hidden><button id="szDown" title="Smaller text">A−</button><button id="szUp" title="Bigger text">A+</button></span>
@@ -337,13 +337,12 @@ dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: 
     <label>Level <input id="encLevel" type="number" min="1" max="20"></label>
     <div class="tabs" id="encTabs"></div>
     <label>Battle name <input id="encTitle"></label>
-    <textarea id="encNotes" placeholder="Tactics / terrain (speaker notes in the deck)"></textarea>
+    <textarea id="encNotes" placeholder="Tactics / terrain (shown above the statblocks in Run battle)"></textarea>
     <ul id="encList"></ul>
     <div id="encXp"></div>
     <div class="enc-actions">
       <button id="encShow" title="Show every statblock of this battle in the main view">▶ Run battle</button>
-      <button id="encBuildBtn" hidden title="Make the PowerPoint deck and the combat tracker in a folder you choose">📄 Build files…</button>
-      <button id="encTrackerBtn" hidden title="Make only the combat tracker (Excel) in a folder you choose">📊 Tracker only…</button>
+      <button id="encBuildBtn" hidden title="Make the combat tracker as an Excel file in a folder you choose">📊 Excel tracker…</button>
       <button id="encExport" title="Save the encounter as a .json file (to open again later, or in the Combat Tracker)">Export JSON…</button>
       <button id="encImport" title="Open an exported encounter .json">Open…</button>
       <button id="encClearB" title="Remove all monsters from this battle">Clear battle</button>
@@ -740,7 +739,7 @@ function renderBattle(keepScroll) {
       ${nGone ? `<button id="bvDefeated" title="Bring back the statblocks hidden with ✕">↺ Show defeated (${nGone})</button>` : ""}
       <button id="bvCond" title="What every condition does: Grappled, Prone, Restrained… (C)">📖 Conditions</button>
       <button id="bvAct" title="Rules for Grapple, Help, Cover, Concentration, Spellcasting, Falling, DCs… (R)">📜 Quick rules</button>
-      <button id="bvTrk" title="Open the Combat Tracker (initiative, HP, conditions) in its own window">📋 Tracker</button>
+      <button id="bvTrk" title="Open the Combat Tracker (initiative, HP, conditions) in its own window and send it this encounter, if it changed since last time (Shift+click: send it anyway)">📋 Tracker</button>
       <button id="bvList" class="${listHidden ? "" : "on"}" title="Show or hide the monster library (L)">📚 Library</button>
       <button id="bvHead" class="${headHidden ? "" : "on"}" title="Show or hide the top menu with search and filters (M)">☰ Menu</button>
       <button id="bvEnc" class="${$("enc").hidden ? "" : "on"}" title="Show or hide the encounter panel">⚔ Encounter</button>
@@ -766,9 +765,19 @@ function renderBattle(keepScroll) {
   wireCards(d);
 }
 // --- Combat Tracker (combat-tracker.html) in its own window
-function openTracker() {
-  if (app) app.open_tracker().then(r => { if (r && r.error) alert(r.error); });
-  else window.open("combat-tracker.html", "combatTracker");
+// It also gets this encounter when it has changed since it was last sent (Shift+click: send it anyway);
+// the tracker then asks which battles to make sheets of. Export JSON… / Open… still work as before.
+const SENT_KEY = "monsterBrowser.sentToTracker";
+function openTracker(e) {
+  const obj = encExportObj(), text = JSON.stringify(obj, null, 1);
+  let last = null; try { last = localStorage.getItem(SENT_KEY); } catch {}
+  const send = obj.battles.length && (e && e.shiftKey || text !== last) ? text : null;
+  const sent = () => { if (send) try { localStorage.setItem(SENT_KEY, send); } catch {} };
+  if (app) { app.open_tracker(send).then(r => { if (r && r.error) alert(r.error); else sent(); }); return; }
+  // in a browser both pages share their storage: the tracker picks the encounter up from there
+  if (send) try { localStorage.setItem("combatTracker.incoming", send); } catch {}
+  window.open("combat-tracker.html", "combatTracker");
+  sent();
 }
 function toggleLibrary() {
   listHidden = !listHidden;
@@ -1245,35 +1254,33 @@ $("encShow").onclick = () => setBattleView(!battleView);
 $("encList").addEventListener("change", e => { if (e.target.tagName === "INPUT") encSet(e.target.closest("li").dataset.key, e.target.value); });
 $("encExport").onclick = encExport;
 
-// --- desktop app (EncounterBuilder/app.py): build the deck and tracker directly
+// --- desktop app (EncounterBuilder/app.py): build the Excel tracker directly
 let app = null;
-async function encBuild(trackerOnly) {
+async function encBuild() {
   const obj = encExportObj();
   if (!obj.battles.length) { alert("Add some monsters first."); return; }
-  const btn = $(trackerOnly ? "encTrackerBtn" : "encBuildBtn"), out = $("encBuild"), label = btn.textContent;
-  const both = [$("encBuildBtn"), $("encTrackerBtn")];
-  both.forEach(b => b.disabled = true); btn.textContent = "Building…";
+  const btn = $("encBuildBtn"), out = $("encBuild"), label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Building…";
   try {
-    const r = await app.build(obj, !!trackerOnly);
+    const r = await app.build(obj);
     if (r.cancelled) return;
     out.hidden = false; out.className = r.ok ? "" : "bad";
     out.innerHTML = `<pre>${esc(r.report)}</pre>` + (r.files ? `<div class="files">${r.files.map(f =>
-      `<button data-path="${esc(f.path)}" title="${esc(f.path)}">${f.name.endsWith(".pptx") ? "📽 Open deck" : "📊 Open tracker"}</button>`).join("")
+      `<button data-path="${esc(f.path)}" title="${esc(f.path)}">📊 Open tracker</button>`).join("")
       }<button data-path="${esc(r.folder)}" title="${esc(r.folder)}">📁 Open folder</button></div>` : "");
   } catch (err) {
     out.hidden = false; out.className = "bad"; out.innerHTML = `<pre>${esc(err && err.message || err)}</pre>`;
   } finally {
-    both.forEach(b => b.disabled = false); btn.textContent = label;
+    btn.disabled = false; btn.textContent = label;
   }
 }
-$("encBuildBtn").onclick = () => encBuild(false);
-$("encTrackerBtn").onclick = () => encBuild(true);
+$("encBuildBtn").onclick = encBuild;
 $("encBuild").onclick = e => { const b = e.target.closest("button[data-path]"); if (b) app.open_path(b.dataset.path); };
 window.addEventListener("pywebviewready", () => {
   app = window.pywebview.api;
-  $("encBuildBtn").hidden = $("encTrackerBtn").hidden = false;
+  $("encBuildBtn").hidden = false;
   $("encExport").title = "Save the encounter as a .json file (to open again later, or in the Combat Tracker)";
-  $("encHint").innerHTML = "Click <b>+</b> in the list or <b>+ Add</b> on a statblock (Shift+click adds 5). <b>📄 Build files…</b> makes the PowerPoint deck and the combat tracker, <b>📊 Tracker only…</b> just the tracker. <b>▶ Run battle</b> shows all statblocks of the battle at once for use at the table.";
+  $("encHint").innerHTML = "Click <b>+</b> in the list or <b>+ Add</b> on a statblock (Shift+click adds 5). <b>▶ Run battle</b> shows all statblocks of the battle at once for use at the table. <b>📊 Excel tracker…</b> makes the combat tracker as an Excel file.";
 });
 $("encImport").onclick = () => $("encFile").click();
 $("encFile").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(encImport); e.target.value = ""; };
