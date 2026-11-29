@@ -61,8 +61,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 table { border-collapse: collapse; table-layout: fixed; width: max-content;
   --fs: 13px; --u: .525em; font-size: var(--fs); font-family: "Atkinson Hyperlegible", Verdana, Tahoma, Arial, sans-serif; }
 td, th { padding: 0; border: 1px solid var(--grid); height: 1.6em; white-space: nowrap; overflow: hidden; vertical-align: middle; }
-thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); font-weight: 700; text-align: left; height: 3.2em;
-  white-space: normal; padding: 0 3px; vertical-align: top; line-height: 1.2; border-bottom: 1px solid var(--cell-row); }
+thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); font-weight: 700; text-align: left; height: auto;
+  white-space: nowrap; padding: 1px 3px; vertical-align: bottom; line-height: 1.2; border-bottom: 1px solid var(--cell-row); }
 thead th.dmgh { background: var(--dmg); text-align: center; } thead th.healh { background: var(--heal); text-align: center; }
 thead th.greyh { background: var(--grey); }
 tbody td { border-left-color: var(--cell-side); border-right-color: var(--cell-side); border-top-color: var(--cell-row); border-bottom-color: var(--cell-row); }
@@ -80,7 +80,7 @@ td:focus-within { box-shadow: inset 0 0 0 2px var(--sel); }
 /* the first columns stay put while scrolling right (like Freeze panes at D2) */
 .fz { position: sticky; z-index: 1; background: var(--bg); }
 thead .fz { z-index: 4; }
-.fz0 { left: 0; } .fz1 { left: calc(3.4 * var(--u) + .35em); } .fz2 { left: calc(8.53 * var(--u) + .7em); } .fz3 { left: calc(13.66 * var(--u) + 1.05em); }
+.fz0 { left: 0; } .fz1 { left: calc(3.4 * var(--u) + .35em); } .fz2 { left: var(--l2); } .fz3 { left: var(--l3); }   /* --l2, --l3: set from the Roll and # widths */
 th.gut { background: var(--chrome); color: var(--muted); font-weight: 400; text-align: center; cursor: pointer; border-color: var(--chrome-line); }
 th.gut:hover { color: var(--ink); background: var(--grid); }
 th.tgl button { width: 100%; height: 100%; border: 0; background: transparent; color: var(--ink); font: 700 1.3em/1 Verdana, sans-serif; cursor: pointer; padding: 0; }
@@ -108,7 +108,7 @@ tr.empty td { color: var(--muted); padding: 12px 8px; white-space: normal; borde
 td.thp input { color: #1458a8; } :root[data-theme="dark"] td.thp input { color: #7fb0ec; }
 /* Uses (Legendary Resistance, Legendary actions, X/Day, Recharge) and Death saves: boxes to tick, like on paper */
 td.uses { padding: 0 3px; }
-body.easy thead th.wrap { white-space: normal; }
+thead th.wrap { white-space: normal; }
 td.uses { white-space: normal; line-height: 1.5; }
 .ug { display: inline-flex; align-items: center; gap: 2px; margin-right: .7em; white-space: nowrap; }
 .ug .ul { border: 0; background: transparent; padding: 0 .25em 0 0; font-weight: 700; cursor: pointer; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -189,7 +189,7 @@ td.uses { white-space: normal; line-height: 1.5; }
 table { font-variant-numeric: tabular-nums; }
 body.easy table { --fs: 19px; --u: .64em; font-family: Verdana, Tahoma, Arial, sans-serif; letter-spacing: .05em; word-spacing: .16em; }
 body.easy td, body.easy th { height: 2.05em; }
-body.easy thead th { height: auto; padding: 4px 4px; white-space: nowrap; font-size: .9em; }
+body.easy thead th { padding: 1px 3px; font-size: .9em; }
 body.easy tbody tr:hover td:not(.nm):not(.chp):not(.d):not(.h):not(.grey) { background: var(--hover); }
 body.easy tbody tr:hover th.gut { color: var(--ink); }
 body.easy td.chp, body.easy td.roll input, body.easy td.ac input { font-weight: 700; }
@@ -315,9 +315,9 @@ function inkFor(hex) {
 const colourName = hex => (COLOURS.find(c => c[1] === hex) || [""])[0];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const newRow = (kind, o = {}) => ({ id: uid(), kind, roll: "", name: "", ac: "", dc: "", mhp: "", cond: [], conc: false,
-  dmg: [], heal: [], note2: "", ddb: "", mid: "", init: "", dex: "", thps: [], used: {}, ds: { s: 0, f: 0 }, ...o });
+  dmg: [], heal: [], healAt: [], note2: "", ddb: "", mid: "", init: "", dex: "", thps: [], used: {}, ds: { s: 0, f: 0 }, ...o });
 // what a fight changes on a row (Reset sheet and Copy row start these over)
-const fresh = () => ({ roll: "", dmg: [], heal: [], cond: [], conc: false, tie: undefined, noDex: undefined, thps: [], used: {}, ds: { s: 0, f: 0 } });
+const fresh = () => ({ roll: "", dmg: [], heal: [], healAt: [], cond: [], conc: false, tie: undefined, noDex: undefined, thps: [], used: {}, ds: { s: 0, f: 0 } });
 const newSheet = (title, rows = []) => ({ id: uid(), title, rows });
 
 // ---------- state (saved in the browser storage, so it survives closing the window) ----------
@@ -373,15 +373,30 @@ const filled = a => { let i = a.length; while (i && !String(a[i - 1] ?? "").trim
 // THP: each grant is kept with where it came in the damage cells ({ v: value, at: damage cells filled then}).
 // Going through the damage in order, a hit comes off the THP the creature has at that moment first. A new grant
 // replaces what is left of the old one (THP don't add up), and what the old one already took stays taken.
-function thpRun(r) {
-  let temp = 0, taken = 0, g = 0;
-  const grants = r.thps || [], n = Math.max(r.dmg.length, ...grants.map(x => x.at));
+// Heals are kept the same way (healAt[i]: damage cells filled when heal i was typed; sheets from before that: 0).
+// HP never goes below 0, so healing a creature at 0 HP starts from 0. hp: null without Max HP.
+function hpRun(r, mhp) {
+  let temp = 0, taken = 0, g = 0, h = 0, hp = Number.isFinite(mhp) ? mhp : null;
+  const grants = r.thps || [], at = r.healAt || [];
+  const heals = r.heal.map((v, i) => ({ v: num(v), at: at[i] | 0 })).filter(x => Number.isFinite(x.v)).sort((a, b) => a.at - b.at);
+  const n = Math.max(r.dmg.length, ...grants.map(x => x.at), ...heals.map(x => x.at));
   for (let i = 0; i <= n; i++) {
     while (g < grants.length && grants[g].at <= i) temp = Math.max(0, num(grants[g++].v) || 0);
+    while (h < heals.length && heals[h].at <= i) { if (hp !== null) hp += heals[h].v; h++; }
     const d = num(r.dmg[i]);
-    if (i < r.dmg.length && Number.isFinite(d) && d > 0) { const t = Math.min(temp, d); temp -= t; taken += t; }
+    if (i < r.dmg.length && Number.isFinite(d)) {
+      const t = d > 0 ? Math.min(temp, d) : 0; temp -= t; taken += t;
+      if (hp !== null) hp = Math.max(0, hp - (d - t));
+    }
   }
-  return { temp, taken };
+  return { temp, taken, hp };
+}
+// a heal cell that gets a value: remember where it came in the damage (an edit of a heal keeps its place)
+function setHeal(r, i, v) {
+  r.healAt ||= [];
+  if (!String(v).trim()) r.healAt[i] = null;
+  else if (r.healAt[i] == null || !String(r.heal[i] ?? "").trim()) r.healAt[i] = filled(r.dmg);
+  r.heal[i] = v;
 }
 const thpLast = r => r.thps.length ? String(r.thps[r.thps.length - 1].v ?? "") : "";
 // typing in the THP cell: a new grant, or (no damage since the last grant) a change to it
@@ -391,9 +406,8 @@ function giveThp(r, v) {
   else r.thps.push({ v, at });
 }
 function calc(r) {
-  const { temp, taken } = thpRun(r);
-  const net = sum(r.dmg) - taken - sum(r.heal), mhp = num(r.mhp);
-  const chp = Number.isFinite(mhp) ? mhp - net : null;
+  const mhp = num(r.mhp), { temp, taken, hp: chp } = hpRun(r, mhp);
+  const net = sum(r.dmg) - taken - sum(r.heal);
   let cls = "hp-blank";
   if (chp !== null) cls = chp <= 0 ? "hp-down" : chp <= mhp / 2 ? "hp-low" : chp < mhp ? "hp-hurt" : chp === mhp ? "hp-full" : "hp-over";
   return { net, chp, cls, temp, down: r.kind === "enemy" && chp !== null && chp <= 0 };
@@ -513,7 +527,7 @@ function statblockHtml(id) {
   }).join("");
   return `<article class="sbc">
     <h2>${esc(m.name)}${m.ddb ? `<a href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
-    <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""} · CR ${esc(m.cr)}${m.xp != null ? ` (${Number(m.xp).toLocaleString()} XP)` : ""}</div>
+    <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""}</div>${/* no CR or XP: like Run battle in the Encounter Builder, they are for planning */ ""}
     <div class="stats">${stat("AC", m.ac)}${stat("HP", lead(m.hp)[0])}${stat("To hit", hits.join(" / "))}${stat("Save DC", dcs.join(" / "))}${stat("Initiative", lead(m.init)[0])}${stat("Speed", m.speed, true)}</div>
     ${abilHtml}
     ${keep.map(([l, v]) => line(l, v)).join("")}
@@ -556,11 +570,32 @@ function textPx(t, fs, bold) {   // width of the text in the sheet's font, in px
   return measureCtx.measureText(t).width + (easy ? (t.length * .05 + spaces * .16) * fs : 0);
 }
 // px -> column width in spreadsheet characters (the unit of w)
-function toW(px, max) {
+function toW(px, max, min = 4) {
   const fs = view.easy ? view.easySize : view.classicSize, u = fs * (view.easy ? .64 : .525);
-  return Math.min(max, Math.max(4, Math.ceil(((px - .35 * fs) / u) * 4) / 4));
+  return Math.min(max, Math.max(min, Math.ceil(((px - .35 * fs) / u) * 4) / 4));
 }
-const headPx = h => textPx(h, (view.easy ? view.easySize * .9 : view.classicSize), true) + 10;
+const wPx = w => { const fs = view.easy ? view.easySize : view.classicSize; return w * fs * (view.easy ? .64 : .525) + .35 * fs; };   // w -> px
+const headPx = h => textPx(h, (view.easy ? view.easySize * .9 : view.classicSize), true) + 8;
+// a small column: as wide as its header word or a typical value, whichever is wider
+const fitW = (h, sample, big = 1) => toW(Math.max(headPx(h), textPx(sample, (view.easy ? view.easySize : view.classicSize) * big, true) + 8), 99, 1.5);
+// Damage / Heal: each column as wide as its longest value (two digits at least). The header over them is the longest
+// of its names that fits ("Damage Values", "Damage", "Dmg"); if even the shortest does not, every column gets wider by the same amount.
+const GROUP_H = { dmg: ["Damage Values", "Damage", "Dmg"], heal: ["Heal Values", "Healing", "Heal"] };
+function groupW(rows, f, n) {
+  const fs = view.easy ? view.easySize : view.classicSize;
+  const ws = Array.from({ length: n }, (_, i) => toW(Math.max(textPx("88", fs, false), ...rows.map(r => textPx(String(r[f][i] ?? "").trim(), fs, false))) + 6, 99, 1.5));
+  const room = ws.reduce((t, w) => t + wPx(w), 0), names = GROUP_H[f];
+  const h = names.find(x => headPx(x) <= room) || names[names.length - 1];
+  const short = headPx(h) - room;
+  return { h, ws: short > 0 ? ws.map(w => toW(wPx(w) + short / n, 99, 1.5)) : ws };
+}
+// after typing a damage or heal value: widen (or narrow) its columns and change the header without redrawing, so the cursor stays put
+function fitGroup(f) {
+  const cs = COLS.filter(c => c.f === f); if (!cs.length) return;
+  const { h, ws } = groupW(sheet().rows, f, cs.length), cols = $("sheet").querySelectorAll("colgroup col");
+  cs.forEach((c, i) => { if (c.w === ws[i]) return; c.w = ws[i]; const col = cols[COLS.indexOf(c) + 1]; if (col) col.style.width = `calc(${c.w} * var(--u) + .35em)`; });
+  if (cs[0].h !== h) { cs[0].h = h; const th = $("sheet").querySelector(`thead th.${f === "dmg" ? "dmgh" : "healh"}`); if (th) th.textContent = h; }
+}
 function notesW(rows) {
   const fs = view.easy ? view.easySize : view.classicSize;
   return toW(Math.max(headPx("Notes"), ...rows.map(r => textPx(String(r.note2 || ""), fs, true) + 10)), 20);
@@ -588,27 +623,27 @@ function columns() {
   const hide = !!sheet().hideInit;   // Roll and # hidden (after Sort): the order is set, they only take room
   const rows = sheet().rows, used = f => Math.max(0, ...rows.map(r => { let i = r[f].length; while (i && !String(r[f][i - 1] ?? "").trim()) i--; return i; }));
   const nd = used("dmg") + 1, nh = used("heal") + 1;   // always one empty column to type in
-  const group = (f, n, long, short, cls, hcls, tip) => Array.from({ length: n }, (_, i) => ({
-    k: f + i, f, i, h: i ? "" : n >= 3 ? long : short, tip, span: i ? 0 : n, w: i ? 3.38 : 4.4, t: "in", cls, hcls }));
+  const group = (f, n, cls, hcls, tip) => { const { h, ws } = groupW(rows, f, n);
+    return ws.map((w, i) => ({ k: f + i, f, i, h: i ? "" : h, tip, span: i ? 0 : n, w, t: "in", cls, hcls })); };
   return [
     ...(hide ? [] : [
-      { k: "roll", tip: "Roll: initiative. Type what the dice show. Roll enemies fills the empty enemy rolls.", h: "Roll", w: 5.13, t: "in", cls: "r b roll fz fz1" },
-      { k: "rank", tip: "#: place in the initiative order (calculated). Monsters of one kind share a place.", h: "#", w: 5.13, t: "ro", cls: "c b grey fz fz2", hcls: "greyh" }]),
+      { k: "roll", tip: "Roll: initiative. Type what the dice show. Roll enemies fills the empty enemy rolls.", h: "Roll", w: fitW("Roll", "20"), t: "in", cls: "r b roll fz fz1" },
+      { k: "rank", tip: "#: place in the initiative order (calculated). Monsters of one kind share a place.", h: "#", w: fitW("#", "10"), t: "ro", cls: "c b grey fz fz2", hcls: "greyh" }]),
     { k: "name", tip: "Name. Green: ally. Orange: enemy. Right-click a row to change its colour (an enemy's to match its miniature). Type a monster name and AC, DC, HP and notes fill in.", h: "Name", w: 21.5, t: "in", cls: "b nm fz " + (hide ? "fz1" : "fz3") },
-    { k: "ac", tip: "AC: Armor Class", h: "AC", w: 4, t: "in", cls: "r ac" },
-    { k: "dc", tip: "DC: save DC of the creature's spells and abilities", h: "DC", w: 4.25, t: "in", cls: "r" },
-    { k: "mhp", tip: "MHP: Max HP", h: "MHP", w: 5.13, t: "in", cls: "r" },
-    { k: "chp", tip: "CHP: Current HP (calculated): Max HP minus damage plus healing. Green: full. Yellow: hurt. Red: half or less. Dark grey: 0 or below. Blue: above max.", h: "CHP", w: 6.25, t: "ro", cls: "r chp", hcls: "greyh" },
-    { k: "thp", tip: "THP: temporary hit points. Type what the creature gets. Damage typed after that comes off the THP first, and this cell counts down. A new value replaces the old one (THP don't add up).", h: "THP", w: 4.25, t: "in", cls: "r b thp" },
-    { k: "conc", tip: "Conc: concentrating. When it takes damage, the tracker shows the Constitution save DC.", h: "Conc", w: 4.63, t: "chk", cls: "c conc" },
+    { k: "ac", tip: "AC: Armor Class", h: "AC", w: fitW("AC", "20"), t: "in", cls: "r ac" },
+    { k: "dc", tip: "DC: save DC of the creature's spells and abilities", h: "DC", w: fitW("DC", "20"), t: "in", cls: "r" },
+    { k: "mhp", tip: "Max: Max HP", h: "Max", w: fitW("Max", "300"), t: "in", cls: "r" },
+    { k: "chp", tip: "Current: current HP (calculated): Max HP minus damage plus healing, never below 0 (healing at 0 HP starts from 0). Type -10 for 10 damage or +10 for 10 healing (sums work: -4-3 is 7 damage): it goes into the next empty Damage or Heal cell. Green: full. Yellow: hurt. Red: half or less. Dark grey: 0. Blue: above max.", h: "Current", w: fitW("Current", "300", view.easy ? 1.12 : 1), t: "hp", cls: "r chp", hcls: "greyh" },
+    { k: "thp", tip: "Temp: temporary hit points. Type what the creature gets. Damage typed after that comes off the Temp HP first, and this cell counts down. A new value replaces the old one (Temp HP don't add up).", h: "Temp", w: fitW("Temp", "20"), t: "in", cls: "r b thp" },
+    { k: "conc", tip: "Conc: concentrating. When it takes damage, the tracker shows the Constitution save DC.", h: "Conc", w: fitW("Conc", ""), t: "chk", cls: "c conc" },
     { k: "cond", tip: "Condition: click a cell to pick conditions. The column grows when one is picked. You can also type others, like Bless or Hex.", h: "Condition", w: condW(rows), t: "cond", cls: "cond" },
-    ...group("dmg", nd, "Damage Values", "Dmg", "c d", "dmgh", "Damage Values: damage taken, one hit per cell (7+5 works). A new empty column appears as you fill them."),
-    ...group("heal", nh, "Heal Values", "Heal", "c h", "healh", "Heal Values: healing received, one per cell. A new empty column appears as you fill them."),
-    { k: "net", tip: "Net dmg: all damage minus all healing (calculated). Damage that the THP took is not counted.", h: "Net dmg", w: 7.38, t: "ro", cls: "r grey", hcls: "greyh" },
+    ...group("dmg", nd, "c d", "dmgh", "Damage Values: damage taken, one hit per cell (7+5 works). A new empty column appears as you fill them."),
+    ...group("heal", nh, "c h", "healh", "Heal Values: healing received, one per cell. A new empty column appears as you fill them."),
+    { k: "net", tip: "Net dmg: all damage minus all healing (calculated). Damage that the Temp HP took is not counted.", h: "Net dmg", w: fitW("Net dmg", "300"), t: "ro", cls: "r grey", hcls: "greyh" },
     { k: "note2", tip: "Notes: player name, initiative bonus, resistances and so on. The column grows with the longest note. Hover a note to read all of it, each part (split at commas) on its own line.", h: "Notes", w: notesW(rows), t: "in", cls: "b note" },
-    { k: "ddb", tip: "DDB: opens the monster's page on D&D Beyond", h: "DDB", w: 4.25, t: "link", cls: "c link" },
+    { k: "ddb", tip: "Link: opens the monster's page on D&D Beyond", h: "Link", w: fitW("Link", "↗"), t: "link", cls: "c link" },
     // always there, far right: enemies' Uses, allies' Death saves
-    { k: "uses", t: "uses", cls: "uses", w: 17, hcls: "wrap", h: "Uses / Death saves",
+    { k: "uses", t: "uses", cls: "uses", w: Math.max(17, fitW("Uses / Death saves", "")), h: "Uses / Death saves",
       tip: "Uses (enemies): Legendary Resistance, Legendary actions, X/Day and Recharge, from the statblock. Click a box to tick it off. Click the name to clear its boxes (Legendary actions come back at the start of the monster's turn; a Recharge when the d6 says so). Death saves (allies): ✓ successes, ✗ failures. Click a box to tick it. Healing clears them." },
   ];
 }
@@ -625,7 +660,8 @@ const dsHtml = r => `<span class="dsg s" title="Death save successes. Three: sta
   + `<span class="dsg f" title="Death save failures. Three: dead."><span class="lab" aria-hidden="true">✗</span>${boxes(3, r.ds.f, `data-k="ds" data-t="f"`, "f", "✗", "Failure")}</span>`;
 const getVal = (r, c) => c.f ? (r[c.f][c.i] ?? "") : r[c.k];
 function setVal(r, c, v) {
-  if (c.f) { r[c.f][c.i] = v; for (let j = 0; j < c.i; j++) r[c.f][j] ??= ""; } else r[c.k] = v;
+  if (c.f === "heal") setHeal(r, c.i, v); else if (c.f) r[c.f][c.i] = v;
+  if (c.f) { for (let j = 0; j < c.i; j++) r[c.f][j] ??= ""; } else r[c.k] = v;
 }
 const condHtml = r => r.cond.length
   ? (document.body.classList.contains("easy") ? r.cond.map(c => `<span class="chip${c === "Dead" ? " dead" : ""}">${esc(c)}</span>`).join("") : esc(r.cond.join(", ")))
@@ -648,11 +684,14 @@ function render(focus) {
       <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
   }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. Click <b>Import encounter</b> to open an encounter .json file (<b>Export JSON…</b> in the Encounter Builder) and make sheets from its battles, or <b>Add enemy</b> / <b>Add ally</b> to add rows by hand.</td></tr>`;
   $("sheet").innerHTML = colg + head + `<tbody>${body}</tbody>`;
+  const wOf = k => (COLS.find(c => c.k === k) || { w: 0 }).w;   // where the frozen Name (and #) start
+  $("sheet").style.setProperty("--l2", `calc(${3.4 + wOf("roll")} * var(--u) + .7em)`);
+  $("sheet").style.setProperty("--l3", `calc(${3.4 + wOf("roll") + wOf("rank")} * var(--u) + 1.05em)`);
   $("tabs").innerHTML = state.sheets.map((sh, i) =>
     `<button data-i="${i}" class="${i === state.cur ? "on" : ""}" draggable="true" title="Double-click to rename. Drag to move.">${esc(sh.title)}</button>`).join("")
     + `<button class="x" id="addSheet" title="New sheet with the same allies" aria-label="New sheet"><i class="i">&#xE710;</i></button>`
     + `<button class="x" id="delSheet" title="Delete this sheet (the last one leaves an empty sheet)" aria-label="Delete sheet"><i class="i">&#xE74D;</i></button>`
-    + `<span class="hint">Enter moves down · Tab moves right · type 7+5 in a damage cell · double-click a tab to rename it, drag it to move it</span>`;
+    + `<span class="hint">Enter moves down · Tab moves right · type 7+5 in a damage cell · -10 or +10 in Current · double-click a tab to rename it, drag it to move it</span>`;
   if (focus) focusCell(focus.id, focus.k);
   renderSb();
 }
@@ -666,6 +705,7 @@ function cellHtml(r, c, x, rows) {
   if (c.t === "cond") return `<td class="${c.cls}"><button data-k="cond" title="${esc(r.cond.join(", ") || "Click to set conditions")}">${condHtml(r)}</button></td>`;
   if (c.t === "link") return `<td class="${c.cls}">${r.ddb ? `<a href="${esc(r.ddb)}" target="_blank" rel="noopener" tabindex="-1" title="Open on D&amp;D Beyond">↗</a>` : ""}</td>`;
   if (c.t === "uses") return `<td class="${c.cls}">${r.kind === "party" ? dsHtml(r) : usesHtml(r)}</td>`;
+  if (c.t === "hp") return `<td class="${c.cls} ${x.cls}" data-c="chp"><input data-k="chp" value="${esc(x.chp ?? "")}" spellcheck="false" autocomplete="off" aria-label="Current HP: type -10 for damage, +10 for healing"></td>`;
   if (c.k === "thp") { const bad = Number.isNaN(num(thpLast(r)));
     return `<td class="${c.cls}${bad ? " bad" : ""}"><input data-k="thp" value="${bad ? esc(thpLast(r)) : x.temp || ""}" spellcheck="false" autocomplete="off"></td>`; }
   const bad = (c.f || ["roll", "ac", "mhp"].includes(c.k)) && Number.isNaN(num(v)) ? " bad" : "";
@@ -682,7 +722,9 @@ function refresh() {
     const x = calc(r);
     tr.classList.toggle("down", x.down);
     const set = (k, val, cls) => { const td = tr.querySelector(`td[data-c="${k}"]`); if (td) { td.textContent = val; if (cls) td.className = td.className.replace(/\bhp-\w+/, cls); } };
-    set("rank", rankOf(r, s.rows)); set("chp", x.chp ?? "", x.cls); set("net", x.net || "");
+    set("rank", rankOf(r, s.rows)); set("net", x.net || "");
+    const h = tr.querySelector("td[data-c=chp]");
+    if (h) { h.className = h.className.replace(/\bhp-\w+/, x.cls); const i = h.querySelector("input"); if (i !== document.activeElement) i.value = x.chp ?? ""; }
     const t = tr.querySelector("input[data-k=thp]");
     if (t && t !== document.activeElement && !Number.isNaN(num(thpLast(r)))) t.value = x.temp || "";   // THP left after the damage
   });
@@ -710,11 +752,13 @@ grid.addEventListener("focusin", e => {
 grid.addEventListener("input", e => {
   const el = e.target, k = el.dataset.k; if (!k || el.type === "checkbox" || el.tagName !== "INPUT") return;
   const r = rowById(el.closest("tr").dataset.id), c = COLS.find(c => c.k === k); if (!r || !c) return;
+  if (k === "chp") { el.closest("td").classList.toggle("bad", el.value !== focusVal && !hpChange(el.value)); return; }   // added when the cursor leaves
   if (!edited) { undoStack.push(editSnap); edited = true; }
   if (k === "thp") giveThp(r, el.value);   // only damage typed from now on comes off it
   else setVal(r, c, el.value);
   if (k === "roll") { delete r.tie; delete r.noDex; }
   if (k === "note2") { fitCol("note2"); hideTip(); }
+  if (c.f) fitGroup(c.f);
   el.closest("td").classList.toggle("bad", (c.f || ["roll", "ac", "mhp", "thp"].includes(k)) && Number.isNaN(num(el.value)));
   refresh(); save();
 });
@@ -722,21 +766,44 @@ grid.addEventListener("change", e => {
   const el = e.target, k = el.dataset.k; if (!k) return;
   const r = rowById(el.closest("tr").dataset.id); if (!r) return;
   if (el.type === "checkbox") { snap(); r.conc = el.checked; save(); return; }
+  if (k === "chp") {   // -10 / +10 in Current HP: into the next empty Damage or Heal cell
+    if (el.dataset.done) return;   // once only (Enter on the last row sends "change" and the browser sends it again)
+    el.dataset.done = "1";
+    const h = hpChange(el.value);
+    if (h) { snap(); if (h.f === "heal") setHeal(r, filled(r.heal), h.v); else r.dmg[filled(r.dmg)] = h.v; save(); afterHp(r, h.f, h.v, focusChp); }
+    else if (el.value.trim()) toast("In <b>Current</b> type <b>-10</b> for 10 damage or <b>+10</b> for 10 healing");
+    setTimeout(() => render(focusedCell()));
+    return;
+  }
   if (k === "name" && r.kind === "enemy") fillFromMonster(r, el.closest("tr"));
   if (["name", "note2", "ac", "mhp"].includes(k)) remember(r);
   const c = COLS.find(c => c.k === k);
-  if (c && c.f === "dmg" && r.conc) { const d = num(el.value); if (d > 0) toast(`<b>${esc(r.name || "This one")}</b> is concentrating: Constitution save <b>DC ${Math.min(30, Math.max(10, Math.floor(d / 2)))}</b>`); }
-  // death saves (allies): damage at 0 HP is a failure; any healing clears them
-  if (c && c.f === "dmg" && r.kind === "party" && (focusChp !== null ? focusChp <= 0 : r.ds.s + r.ds.f > 0) && num(el.value) > 0 && r.ds.f < 3)
-    toast(`<b>${esc(r.name || "This one")}</b> takes damage at 0 HP: <b>one death save failure</b> (two on a Critical Hit). Tick it under Death saves.`);
-  // (without Max HP: any healing gets them up)
-  if (c && c.f === "heal" && r.kind === "party" && (r.ds.s || r.ds.f) && (calc(r).chp !== null ? calc(r).chp > 0 : num(el.value) > 0)) {
-    r.ds = { s: 0, f: 0 }; save(); setTimeout(() => render(focusedCell()));
-    toast(`<b>${esc(r.name || "This one")}</b> is back above 0 HP: death saves cleared`, true);
-  }
+  if (c && c.f) afterHp(r, c.f, el.value, focusChp);
   // a damage or heal value was added or cleared: one more or one less column (after the cursor has moved on)
   if (layout() !== LAYOUT) setTimeout(() => render(focusedCell()));
 });
+// typed in Current HP: a sum that starts with - or +. Below 0 is damage, above 0 healing: "-10" is 10 damage,
+// "-4-3" 7 damage (kept as "4+3" in the Damage cell, one hit per part), "+5+3" 8 healing, "-7+5" 2 damage ("7-5").
+// Anything else (a plain number, text, a sum of 0): null
+function hpChange(v) {
+  const s = String(v).replace(/\s/g, "").replace(/^=/, "").replace(/[−–]/g, "-"), n = num(s);
+  if (!/^[-+]/.test(s) || !Number.isFinite(n) || !n) return null;
+  const parts = s.replace(/([-+])/g, " $1").trim().split(" ");   // "-4-3" -> ["-4", "-3"]
+  const flip = n < 0 ? p => (p[0] === "-" ? "+" : "-") + p.slice(1) : p => p;
+  return { f: n < 0 ? "dmg" : "heal", v: parts.map(flip).join("").replace(/^\+/, "") };
+}
+// after a damage or heal value: the concentration save; death saves (allies)
+function afterHp(r, f, v, before) {
+  if (f === "dmg" && r.conc) { const d = num(v); if (d > 0) toast(`<b>${esc(r.name || "This one")}</b> is concentrating: Constitution save <b>DC ${Math.min(30, Math.max(10, Math.floor(d / 2)))}</b>`); }
+  // damage at 0 HP is a failure; any healing clears them
+  if (f === "dmg" && r.kind === "party" && (before !== null ? before <= 0 : r.ds.s + r.ds.f > 0) && num(v) > 0 && r.ds.f < 3)
+    toast(`<b>${esc(r.name || "This one")}</b> takes damage at 0 HP: <b>one death save failure</b> (two on a Critical Hit). Tick it under Death saves.`);
+  // (without Max HP: any healing gets them up)
+  if (f === "heal" && r.kind === "party" && (r.ds.s || r.ds.f) && (calc(r).chp !== null ? calc(r).chp > 0 : num(v) > 0)) {
+    r.ds = { s: 0, f: 0 }; save(); setTimeout(() => render(focusedCell()));
+    toast(`<b>${esc(r.name || "This one")}</b> is back above 0 HP: death saves cleared`, true);
+  }
+}
 function fillFromMonster(r, tr) {
   if (!MON) return;
   const id = findMonster(r.name);
@@ -799,6 +866,11 @@ grid.addEventListener("contextmenu", e => {
   const tr = e.target.closest("tbody tr[data-id]"); if (!tr) return;
   e.preventDefault();
   openRowMenu(rowById(tr.dataset.id), { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY, bottom: e.clientY }) });
+});
+// Current takes -10 / +10, not edits of the number: a click selects all of it (also when the cursor is already there)
+grid.addEventListener("mousedown", e => {
+  const el = e.target; if (el.dataset.k !== "chp" || e.button !== 0 || el.value !== focusVal && el === document.activeElement) return;
+  e.preventDefault(); el.focus(); el.select();
 });
 grid.addEventListener("click", e => {
   if (e.target.closest("#initTgl")) { sheet().hideInit = !sheet().hideInit; save(); render(focusedCell()); return; }
