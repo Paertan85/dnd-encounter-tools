@@ -1302,7 +1302,7 @@ function spellCardShow() {
     <p class="meta">${kind} (${cls})</p>
     ${spellStrip(s)}
     <div class="props"><b>Casting Time:</b><span>${esc(s.time)}${s.ritual ? " or Ritual" : ""}</span><b>Range:</b><span>${esc(s.range)}</span>
-      <b>Components:</b><span>${esc(s.components)}</span><b>Duration:</b><span>${esc(s.duration)}</span></div>
+      <b>Components:</b><span>${esc(s.components.replace(/^[VSM](?:\s*,\s*[VSM])*/, m => m.split(/\s*,\s*/).map(c => ({ V: "Verbal", S: "Somatic", M: "Material" })[c]).join(", ")))}</span><b>Duration:</b><span>${esc(s.duration)}</span></div>
     ${advDis(spellFmt(spellUi.text ? highlight(s.text + more, terms) : s.text + more))}
   </article><p class="spsrc">${s.source ? esc(s.source) + " (D&amp;D Beyond, your own copy)" : "SRD 5.2 by Wizards of the Coast LLC, CC BY 4.0."}</p>`;
   $("spCard").scrollTop = 0;
