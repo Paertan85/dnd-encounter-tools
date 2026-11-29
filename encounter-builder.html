@@ -209,6 +209,56 @@ dialog.ref .adv { color: #246127; font-weight: 700; }
 dialog.ref .dis { color: #b3261e; font-weight: 700; }
 dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: .85em; }
 :root[data-theme="dark"] dialog.ref .adv { color: #7fcf83; } :root[data-theme="dark"] dialog.ref .dis { color: #ff8f84; }
+/* --- spells window: search, class tabs and level chips, the list by level, one spell card --- */
+dialog.ref.spells { height: 94vh; }
+dialog.ref.spells[open] { display: flex; flex-direction: column; }
+dialog.ref.spells .ch input[type=search] { flex: 0 1 24em; font-size: 16px; }
+dialog.ref.spells .ch h2 { flex: 0 0 auto; }
+dialog.ref.spells .ch .sp { flex: 1; }
+#spCount { color: var(--muted); white-space: nowrap; }
+.spbar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 6px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.spbar button { font-size: 15px; padding: 3px 10px; }
+.spbar button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.spbar .gap { width: 14px; }
+.spbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(230px, 310px) 1fr; }
+#spList { overflow-y: auto; list-style: none; margin: 0; padding: 0; border-right: 1px solid var(--line); background: var(--panel); font-size: 15px; }
+#spList .lv { position: sticky; top: 0; background: var(--bg); color: var(--accent); font-weight: 700; padding: 3px 12px; border-bottom: 1px solid var(--line); }
+#spList .lv span { color: var(--muted); font-weight: 400; }
+#spList li.spi { display: flex; gap: 6px; align-items: baseline; padding: 4px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#spList li.spi:hover { background: var(--accent-soft); }
+#spList li.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+#spList .nm { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#spList .tg { color: var(--muted); font-size: 13px; white-space: nowrap; }
+#spList .none { padding: 14px 12px; color: var(--muted); }
+#spCard { overflow-y: auto; padding: 10px 16px; }
+#spCard .empty { margin-top: 10vh; }
+.spell {
+  font-family: Verdana, Tahoma, Arial, sans-serif; font-size: 16px; line-height: 1.55;
+  background: var(--er-card); border-top: 5px solid var(--block-rule); border-radius: 6px;
+  padding: 10px 18px 6px; max-width: 48em; margin: 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,.1);
+}
+.spell h3 { margin: 0; font-size: 1.5em; color: var(--accent); }
+.spell .meta { color: var(--muted); margin: 0 0 6px; }
+.spell .meta button { font-size: 14px; padding: 0 7px; margin: 0 2px; color: var(--muted); }
+.spell .meta button.on { color: var(--accent); border-color: var(--accent); }
+.spell .badge { display: inline-block; font-size: 13px; font-weight: 700; padding: 0 7px; margin-left: 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); }
+.spell .props { display: grid; grid-template-columns: max-content 1fr; gap: 1px 14px; margin: 6px 0 8px; padding: 6px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.spell .props b { color: var(--ink); }
+.spell p { margin: 0 0 8px; }
+.spell ul { margin: 0 0 8px; padding-left: 1.2em; }
+.spell table { border-collapse: collapse; margin: 4px 0 10px; font-size: .92em; }
+.spell caption { text-align: left; font-weight: 700; padding-bottom: 2px; }
+.spell th, .spell td { border: 1px solid var(--line); padding: 3px 9px; text-align: left; vertical-align: top; }
+.spell th { background: var(--panel); }
+.spell .stats { margin: 8px 0 6px; }
+.spell .stat .s .dmg { font-size: 1em; }
+.spell .stat.wide .v { font-size: 1.2em; padding-top: 0; }
+#spList .tg .ic { font-size: 14px; }
+/* spell names in a monster's Spellcasting: click to open that spell in the Spells window */
+button.spl { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; padding: 0; cursor: pointer; }
+button.spl:hover { color: var(--accent); border-bottom-style: solid; }
+.spsrc { max-width: 48em; margin: 8px auto 0; color: var(--muted); font-size: 13px; }
+#spLoad { padding: 20px; color: var(--muted); }
 .bnote { max-width: 1600px; margin: 0 auto 12px; white-space: pre-wrap; }
 .sb.missing { color: var(--muted); }
 
@@ -361,6 +411,22 @@ dialog.ref .adv > span, dialog.ref .dis > span { margin-right: .2em; font-size: 
 <dialog id="actDlg" class="ref">
   <div class="ch"><h2>📜 Quick rules (2024)</h2><button class="refClose" title="Close (Esc)">✕ Close</button></div>
   <div class="cgrid"></div>
+</dialog>
+<dialog id="spellDlg" class="ref spells">
+  <div class="ch">
+    <h2>✨ Spells (2024)</h2>
+    <input id="spQ" type="search" placeholder="Search spells…" autocomplete="off" title="Spell name or school (↑ ↓ to move through the list)">
+    <label class="chk" title="Also find words in the spell descriptions, e.g. &quot;fire&quot; or &quot;Prone&quot;"><input type="checkbox" id="spText"> Search descriptions too</label>
+    <span class="sp"></span>
+    <span id="spCount"></span>
+    <button class="refClose" title="Close (Esc)">✕ Close</button>
+  </div>
+  <div class="spbar" id="spBar"></div>
+  <div class="spbody">
+    <ul id="spList"></ul>
+    <div id="spCard"></div>
+  </div>
+  <input type="file" id="spFile" accept=".json,application/json" hidden>
 </dialog>
 
 <script>
@@ -576,7 +642,7 @@ function cardHtml(x, terms, extra = "") {
       <p class="line xpv"><b>CR</b> ${esc(m.cr)} (XP ${m.xp != null ? Number(m.xp).toLocaleString() : "?"})</p>
       ${(m.sections||[]).map(s => `
         <h3>${esc(s.h)}</h3>
-        ${(s.items||[]).map(([n,t]) => `<p>${n ? `<span class="in">${highlight(esc(n), terms)}.</span> ` : ""}${fmtText(t, terms)}</p>`).join("")}
+        ${(s.items||[]).map(([n,t]) => `<p>${n ? `<span class="in">${highlight(esc(n), terms)}.</span> ` : ""}${withSpellLinks(n, t, terms, fmtText)}</p>`).join("")}
       `).join("")}
       ${m.dmNote ? `<div class="dmnote"><b>DM note:</b> ${esc(m.dmNote)}</div>` : ""}
       <div class="tracker">Tracker${m.trackerName ? ` (${esc(m.trackerName)})` : ""}: AC ${esc(tr.ac ?? "–")} · HP ${esc(tr.hp ?? "–")} · DC ${esc(tr.dc ?? "–")}${tr.note ? " · " + esc(tr.note) : ""}</div>
@@ -635,7 +701,7 @@ function easyCardHtml(x, terms, extra = "") {
     const [, cls, icon] = SEC.find(([re]) => re.test(s.h)) || [null, "trait", "◆"];
     return `<section class="esec s-${cls}">
       <h3><span aria-hidden="true">${icon}</span>${esc(s.h)}</h3>
-      ${(s.items||[]).map(([n, t]) => `<p>${n ? `<span class="in">${highlight(esc(n).replace(/\((Recharge \d(?:\s*[–-]\s*\d)?)\)/i, "($1 on a 1d6)"), terms)}</span>` : ""}${fmtEasy(t, terms)}</p>`).join("")}
+      ${(s.items||[]).map(([n, t]) => `<p>${n ? `<span class="in">${highlight(esc(n).replace(/\((Recharge \d(?:\s*[–-]\s*\d)?)\)/i, "($1 on a 1d6)"), terms)}</span>` : ""}${withSpellLinks(n, t, terms, fmtEasy, true)}</p>`).join("")}
     </section>`;
   }).join("");
   return `
@@ -739,6 +805,7 @@ function renderBattle(keepScroll) {
       ${nGone ? `<button id="bvDefeated" title="Bring back the statblocks hidden with ✕">↺ Show defeated (${nGone})</button>` : ""}
       <button id="bvCond" title="What every condition does: Grappled, Prone, Restrained… (C)">📖 Conditions</button>
       <button id="bvAct" title="Rules for Grapple, Help, Cover, Concentration, Spellcasting, Falling, DCs… (R)">📜 Quick rules</button>
+      <button id="bvSpell" title="Look up a spell: search, or browse a class's spell list by level (S)">✨ Spells</button>
       <button id="bvTrk" title="Open the Combat Tracker (initiative, HP, conditions) in its own window and send it this encounter, if it changed since last time (Shift+click: send it anyway)">📋 Tracker</button>
       <button id="bvList" class="${listHidden ? "" : "on"}" title="Show or hide the monster library (L)">📚 Library</button>
       <button id="bvHead" class="${headHidden ? "" : "on"}" title="Show or hide the top menu with search and filters (M)">☰ Menu</button>
@@ -754,6 +821,7 @@ function renderBattle(keepScroll) {
   $("bvList").onclick = toggleLibrary;
   $("bvCond").onclick = showConditions;
   $("bvAct").onclick = showActions;
+  $("bvSpell").onclick = () => showSpells();
   $("bvHead").onclick = toggleHead;
   $("bvEnc").onclick = () => showEnc($("enc").hidden);
   $("bvTrk").onclick = openTracker;
@@ -1019,9 +1087,11 @@ const ACTIONS = [   // 3 rows of 5; scrolling is fine here (unlike the statblock
     "<b>Wrong use:</b> a Ranged weapon in melee, or throwing a Melee weapon without Thrown, counts as improvised."]],
 ];
 // both windows: built the first time they open; Advantage and Disadvantage get a colour and an arrow (▲ ▼)
+const advDis = h => h.replace(/\bDisadvantage\b/g, '<span class="dis"><span aria-hidden="true">▼</span>Disadvantage</span>')
+  .replace(/\b(?<!>)Advantage\b/g, '<span class="adv"><span aria-hidden="true">▲</span>Advantage</span>');
 function refCards(list) {
   return list.map(([n, icon, what, lines]) => `<div class="cond"><h3><span aria-hidden="true">${icon}</span>${n}</h3><p class="what">${what}</p><ul>${
-    lines.map(l => `<li>${l.replace(/\bDisadvantage\b/g, '<span class="dis"><span aria-hidden="true">▼</span>Disadvantage</span>').replace(/\b(?<!>)Advantage\b/g, '<span class="adv"><span aria-hidden="true">▲</span>Advantage</span>')}</li>`).join("")}</ul></div>`).join("");
+    lines.map(l => `<li>${advDis(l)}</li>`).join("")}</ul></div>`).join("");
 }
 function showConditions() {
   const g = $("condDlg").querySelector(".cgrid");
@@ -1033,6 +1103,222 @@ function showActions() {
   if (!g.innerHTML) g.innerHTML = refCards(ACTIONS);
   $("actDlg").showModal();
 }
+// --- spells window: the SRD 5.2 spells (CC BY 4.0) from EncounterBuilder/spells.json, made by import_spells.py.
+// Read the first time the window opens. Search by name (or description), or pick a class to get its
+// spell list by level. The chosen class, level and search mode are remembered.
+const SPELL_KEY = "monsterBrowser.spells", SPELL_UI_KEY = "monsterBrowser.spellsUi";
+const SPELL_CLASSES = ["Bard", "Cleric", "Druid", "Paladin", "Ranger", "Sorcerer", "Warlock", "Wizard"];
+let spells = null, spellSel = null, spellShown = [];
+let spellUi = { cls: "", lv: -1, text: false };
+try { Object.assign(spellUi, JSON.parse(localStorage.getItem(SPELL_UI_KEY)) || {}); } catch {}
+const spellUiSave = () => { try { localStorage.setItem(SPELL_UI_KEY, JSON.stringify(spellUi)); } catch {} };
+function spellsIngest(text) {
+  const d = JSON.parse(text);
+  if (!Array.isArray(d.spells)) throw new Error("no spells in that file");
+  for (const s of d.spells) {
+    s.key = (s.name + " " + s.school).toLowerCase();
+    s.plain = (s.text + " " + (s.higher || "")).replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").toLowerCase();
+  }
+  spells = d.spells;
+  try { localStorage.setItem(SPELL_KEY, text); } catch {}
+  spellIndex();
+}
+// --- spell names in a monster's Spellcasting become links to the Spells window. Only the part after the
+// first colon (the "At Will: …; 1/Day Each: …" lists) is searched, so words like Light or Fly elsewhere stay text.
+let spellNameRe = null, spellById = new Map();
+function spellIndex() {
+  spellById = new Map(spells.map(s => [s.name.toLowerCase().replace(/’/g, "'"), s.id]));
+  const names = [...spellById.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  spellNameRe = new RegExp(`(?<![\\w'])(?:${names.join("|")})(?![\\w'])`, "gi");
+}
+const SPELL_LIST_LBL = /((?:At Will|\d+\/Day(?: Each)?|Cantrips(?: \([^)]*\))?|\d+(?:st|nd|rd|th)[- ]level(?: \([^)]*\))?)\s*:)/gi;
+function withSpellLinks(n, t, terms, fmt, easyLook) {
+  const i = (t || "").indexOf(":");
+  if (!spellNameRe || !/spellcasting/i.test(n || "") || i < 0) return fmt(t, terms);
+  const list = t.slice(i + 1).replace(/’/g, "'");
+  const plain = seg => highlight(esc(seg), terms).replace(SPELL_LIST_LBL, easyLook ? '<br><b class="lbl">$1</b>' : "$1");
+  let out = "", last = 0;
+  for (const m of list.matchAll(spellNameRe)) {
+    out += plain(list.slice(last, m.index))
+      + `<button type="button" class="spl" data-spell="${esc(spellById.get(m[0].toLowerCase()))}" title="Show the spell ${esc(m[0])}">${highlight(esc(m[0]), terms)}</button>`;
+    last = m.index + m[0].length;
+  }
+  return fmt(t.slice(0, i + 1), terms) + out + plain(list.slice(last));
+}
+document.addEventListener("click", e => { const b = e.target.closest("button.spl"); if (b) showSpells(b.dataset.spell); });
+// --- the numbers a spell card shows on top (like the stat strip of a monster), read from the spell's own text,
+// so it works for the SRD spells and for spells from private files (2014 wording in lower case too)
+const SP_ABIL = "Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma";
+const SP_DICE = "(\\d+d\\d+(?:\\s*[+−-]\\s*\\d+)?|\\d+)", SP_MOD = "(\\s+plus your spellcasting ability modifier)?";
+const SP_TYPES = `((?:${DMG})(?:(?:,\\s*|,?\\s+or\\s+)(?:${DMG}))*)`;
+const capWord = w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+const spPlain = h => (h || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+function spellStats(s) {
+  if (s._st) return s._st;
+  const t = spPlain(s.text), h = spPlain(s.higher), st = {};
+  const at = t.match(/\b(melee|ranged) spell attack/i); if (at) st.attack = capWord(at[1]);
+  const sv = t.match(new RegExp(`\\b(${SP_ABIL}) saving throw`, "i")); if (sv) st.save = capWord(sv[1]);
+  st.half = /half as much damage/i.test(t);
+  const dice = (d, mod) => d.replace(/\s+/g, "") + (mod ? " + mod" : "");
+  const types = x => x.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).map(capWord);
+  let dm = [];
+  for (const m of t.matchAll(new RegExp(`${SP_DICE}${SP_MOD}\\s+${SP_TYPES}\\s+damage`, "gi"))) dm.push({ i: m.index, end: m.index + m[0].length, d: dice(m[1], m[2]), ty: types(m[3]) });
+  for (const m of t.matchAll(new RegExp(`${SP_TYPES}\\s+damage equal to ${SP_DICE}${SP_MOD}`, "gi"))) dm.push({ i: m.index, end: m.index + m[0].length, d: dice(m[2], m[3]), ty: types(m[1]) });
+  for (const m of t.matchAll(new RegExp(`${SP_DICE}${SP_MOD}\\s+damage of the (chosen|spirit's) type`, "gi"))) dm.push({ i: m.index, end: m.index + m[0].length, d: dice(m[1], m[2]), ty: [], note: /spirit/i.test(m[3]) ? "the spirit's type" : "type you choose" });
+  dm.sort((a, b) => a.i - b.i);
+  if (dm.some(x => /d/.test(x.d))) dm = dm.filter(x => /d/.test(x.d));   // "50 Bludgeoning damage" to a building is not the spell's damage
+  const out = [];
+  for (const x of dm) {   // "3d8 Radiant damage … or 3d8 Necrotic damage": one box with both types
+    const p = out[out.length - 1];
+    if (p && p.d === x.d && /^[^.]{0,60}\bor\b/i.test(t.slice(p.end, x.i)) && !/\band\b/i.test(t.slice(p.end, x.i))) { p.ty = [...new Set([...p.ty, ...x.ty])]; p.end = x.end; continue; }
+    if (!out.some(o => o.d === x.d && o.ty.join() === x.ty.join())) out.push(x);
+  }
+  st.damage = out;
+  if (!out.length) {
+    const hl = t.match(new RegExp(`regains? (?:a number of )?Hit Points equal to ${SP_DICE}${SP_MOD}`, "i")) || t.match(new RegExp(`regains? ${SP_DICE}${SP_MOD} Hit Points`, "i"));
+    if (hl) st.heal = dice(hl[1], hl[2]);
+    const th = t.match(new RegExp(`gains? ${SP_DICE}${SP_MOD} Temporary Hit Points`, "i"));
+    if (th) st.thp = dice(th[1], th[2]);
+  }
+  const ar = t.match(/(\d+)-foot(?:-radius|-long)?(?:,?\s*\d+-foot-(?:wide|high|tall|deep))?\s+(Sphere|Cube|Cone|Line|Cylinder|Emanation)/i);
+  if (ar) st.area = [ar[1] + " ft", capWord(ar[2])];
+  if (s.level) {
+    const ud = h.match(/increases? by (\d+d\d+) for (?:each|every) (?:spell )?slot level above/i), un = h.match(/\b(?:one|1) (?:additional|more|extra) ((?:willing )?[a-z]+)/i);
+    if (ud) st.up = ["+" + ud[1], "per slot level"]; else if (un) st.up = ["+1", un[1].toLowerCase() + " per slot level"];
+  } else {
+    const c = h.match(/5(?:th)?(?: level)? \(([^)]+)\),? 11(?:th)?(?: level)? \(([^)]+)\),? and 17(?:th)?(?: level)? \(([^)]+)\)/i)
+      || h.match(/(\w+ \w+) at levels? 5,? (\w+ \w+) at levels? 11,? and (\w+ \w+) at levels? 17/i);
+    const N = { two: 2, three: 3, four: 4, five: 5 }, w = c && c.slice(1, 4).map(x => x.match(/^(two|three|four|five) (\w+)$/i));
+    if (w && w.every(x => x && x[2].toLowerCase() === w[0][2].toLowerCase())) st.cantrip = [w.map(x => N[x[1].toLowerCase()]), w[0][2].toLowerCase()];   // "two beams" … -> 2 · 3 · 4 beams
+    else if (c) st.cantrip = [[c[1], c[2], c[3]], ""];
+  }
+  return s._st = st;
+}
+// Easy Read for the spell text: damage types as coloured chips, dice and saving throws in bold (like the statblocks)
+const DMG_LOWER = new RegExp(`\\b(${DMG.toLowerCase()})(?= damage)`, "g");
+const spellFmt = h => h.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => tag || dmgChips(txt)
+  .replace(DMG_LOWER, w => dmgChips(capWord(w)))
+  .replace(/\b(\d+d\d+(?:\s*[+−-]\s*\d+)?)\b/g, '<b class="num">$1</b>')
+  .replace(new RegExp(`\\b((?:${SP_ABIL}) saving throw)`, "gi"), '<b class="lbl">$1</b>')
+  .replace(/\b((?:melee|ranged) spell attack)/gi, '<b class="lbl">$1</b>'));
+function spellStrip(s) {
+  const st = spellStats(s), box = (k, v, sm, cls = "") => `<div class="stat${cls}"><span class="k">${k}</span><span class="v">${v}</span>${sm ? `<span class="s">${sm}</span>` : ""}</div>`;
+  const b = [];
+  if (st.attack) b.push(box("Spell attack", st.attack, "roll to hit"));
+  if (st.save) b.push(box("Save", st.save.slice(0, 3).toUpperCase(), st.half ? "half on success" : ""));
+  if (st.damage.length > 3) b.push(box("Damage", "Varies", "see below"));
+  else st.damage.forEach(x => b.push(box("Damage", esc(x.d), x.ty.length ? x.ty.map(ty => dmgChips(esc(ty))).join(" or ") : x.note)));
+  if (st.heal) b.push(box("Healing", esc(st.heal), "Hit Points"));
+  if (st.thp) b.push(box("Temp HP", esc(st.thp), "Temporary Hit Points"));
+  if (st.area) b.push(box("Area", esc(st.area[0]), esc(st.area[1])));
+  if (st.up) b.push(box("Higher slots", esc(st.up[0]), esc(st.up[1])));
+  if (st.cantrip) b.push(box("Cantrip upgrade", st.cantrip[0].map(esc).join(" · "), `${st.cantrip[1] ? esc(st.cantrip[1]) + " " : ""}at levels 5 · 11 · 17`, " wide"));
+  return b.length ? `<div class="stats">${b.join("")}</div>` : "";
+}
+function spellIcons(s) {   // damage type icons (and ❤️ for healing) after the name in the list
+  const st = spellStats(s), ty = [...new Set(st.damage.flatMap(x => x.ty))];
+  const ic = ty.slice(0, 3).map(t => `<span class="ic" title="${t} damage">${DMG_ICON[t] || ""}</span>`).join("");
+  return ic + (st.heal || st.thp ? `<span class="ic" title="Healing">❤️</span>` : "");
+}
+async function spellsLoad() {
+  if (spells) return true;
+  // the desktop app adds the spell files in the private folders (import_spells.py --ddb) to the SRD list
+  const api = await appApi();
+  if (api && api.spells) try { const r = await api.spells(); if (r && r.ok) { spellsIngest(r.text); return true; } } catch {}
+  for (const path of ["EncounterBuilder/spells.json", "spells.json"]) {
+    try {
+      const r = await fetch(path, {cache: "no-cache"});
+      if (!r.ok) continue;
+      const d = JSON.parse(await r.text());
+      try {   // served from the repo folder: the private file sits next to it
+        const p = await fetch(path.replace("spells.json", "private/spells-ddb.json"), {cache: "no-cache"});
+        if (p.ok) { const own = (await p.json()).spells || [], ids = new Set(own.map(s => s.id)); d.spells = d.spells.filter(s => !ids.has(s.id)).concat(own); }
+      } catch {}
+      spellsIngest(JSON.stringify(d)); return true;
+    } catch {}
+  }
+  try { const t = localStorage.getItem(SPELL_KEY); if (t) { spellsIngest(t); return true; } } catch {}
+  return false;
+}
+async function showSpells(id) {   // id: open at that spell (a link in a statblock)
+  const dlg = $("spellDlg");
+  if (!dlg.open) dlg.showModal();
+  if (!await spellsLoad()) {
+    $("spBar").innerHTML = ""; $("spList").innerHTML = ""; $("spCount").textContent = "";
+    $("spCard").innerHTML = `<div id="spLoad"><p>Couldn't read <code>EncounterBuilder/spells.json</code> automatically. Browsers block that when the page is opened straight from disk.</p>
+      <p><button id="spPick">Choose spells.json…</button> (it is remembered in this browser afterwards)</p></div>`;
+    $("spPick").onclick = () => $("spFile").click();
+    return;
+  }
+  const want = id && spells.find(s => s.id === id);
+  if (want) {   // clear whatever would hide it
+    spellSel = id; $("spQ").value = "";
+    if (spellUi.lv >= 0 && spellUi.lv !== want.level) spellUi.lv = -1;
+    if (spellUi.cls && !want.classes.includes(spellUi.cls)) spellUi.cls = "";
+  }
+  spellBar(); spellRender();
+  $("spQ").focus(); $("spQ").select();
+}
+$("spFile").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(t => { try { spellsIngest(t); showSpells(); } catch (err) { alert("Not a spells.json: " + err.message); } }); };
+function spellBar() {
+  const n = c => spells.filter(s => !c || s.classes.includes(c)).length;
+  $("spBar").innerHTML = ["", ...SPELL_CLASSES].map(c => `<button data-cls="${c}" class="${spellUi.cls === c ? "on" : ""}" title="${c ? `The ${c} spell list (${n(c)} spells)` : `Every spell (${n("")})`}">${c || "All classes"}</button>`).join("")
+    + `<span class="gap"></span>` + [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => `<button data-lv="${l}" class="${spellUi.lv === l ? "on" : ""}" title="${l < 0 ? "Every level" : l ? `Level ${l} spells` : "Cantrips"}">${l < 0 ? "All levels" : l || "Cantrip"}</button>`).join("");
+  $("spBar").querySelectorAll("[data-cls]").forEach(b => b.onclick = () => { spellUi.cls = b.dataset.cls; spellUiSave(); spellBar(); spellRender(); });
+  $("spBar").querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { spellUi.lv = +b.dataset.lv; spellUiSave(); spellBar(); spellRender(); });
+}
+const spellTerms = () => $("spQ").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+function spellTag(s) {   // the short notes after a name in the list
+  const t = s.time.startsWith("Reaction") ? "Reaction" : s.time.startsWith("Bonus Action") ? "Bonus" : s.time === "Action" ? "" : s.time.replace(/minutes?/, "min").replace(/hours?/, "h");
+  return [spellIcons(s), t && `<span title="Casting time: ${esc(s.time)}">${esc(t)}</span>`, s.concentration && `<span title="Concentration">C</span>`, s.ritual && `<span title="Ritual">R</span>`].filter(Boolean).join(" · ");
+}
+function spellRender() {
+  const terms = spellTerms();
+  spellShown = spells.filter(s => (!spellUi.cls || s.classes.includes(spellUi.cls)) && (spellUi.lv < 0 || s.level === spellUi.lv)
+    && terms.every(t => s.key.includes(t) || (spellUi.text && s.plain.includes(t))))
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  if (!spellShown.some(s => s.id === spellSel)) spellSel = spellShown.length ? spellShown[0].id : null;
+  $("spText").checked = spellUi.text;
+  $("spCount").textContent = `${spellShown.length} spell${spellShown.length === 1 ? "" : "s"}${spellUi.cls ? ` · ${spellUi.cls}` : ""}`;
+  let html = "", lv = null;
+  for (const s of spellShown) {
+    if (s.level !== lv) { lv = s.level; html += `<li class="lv">${lv ? `Level ${lv}` : "Cantrips"} <span>(${spellShown.filter(x => x.level === lv).length})</span></li>`; }
+    html += `<li class="spi${s.id === spellSel ? " sel" : ""}" data-id="${esc(s.id)}"><span class="nm">${highlight(esc(s.name), terms)}</span><span class="tg">${spellTag(s)}</span></li>`;
+  }
+  $("spList").innerHTML = html || `<li class="none">No spell matches${!spellUi.text && terms.length ? `. Tick <b>Search descriptions too</b> to look in the text as well.` : "."}</li>`;
+  spellCardShow();
+}
+function spellCardShow() {
+  const s = spells.find(x => x.id === spellSel), terms = spellTerms();
+  $("spList").querySelectorAll("li.spi").forEach(li => li.classList.toggle("sel", li.dataset.id === spellSel));
+  const li = $("spList").querySelector("li.sel");
+  if (li) li.scrollIntoView({block: "nearest"});
+  if (!s) { $("spCard").innerHTML = `<div class="empty">No spell selected</div>`; return; }
+  const kind = s.level ? `Level ${s.level} ${esc(s.school)}` : `${esc(s.school)} Cantrip`;
+  const cls = s.classes.map(c => `<button data-cls="${c}" class="${c === spellUi.cls ? "on" : ""}" title="Show the ${c} spell list">${c}</button>`).join("");
+  const more = s.higher ? s.higher.replace(/^<p>/, `<p><b>${s.level ? "Using a Higher-Level Spell Slot." : "Cantrip Upgrade."}</b> `) : "";
+  $("spCard").innerHTML = `<article class="spell">
+    <h3>${highlight(esc(s.name), terms)}${s.concentration ? `<span class="badge" title="Concentration">Concentration</span>` : ""}${s.ritual ? `<span class="badge" title="Can be cast as a Ritual (10 minutes longer, no spell slot)">Ritual</span>` : ""}</h3>
+    <p class="meta">${kind} (${cls})</p>
+    ${spellStrip(s)}
+    <div class="props"><b>Casting Time:</b><span>${esc(s.time)}${s.ritual ? " or Ritual" : ""}</span><b>Range:</b><span>${esc(s.range)}</span>
+      <b>Components:</b><span>${esc(s.components)}</span><b>Duration:</b><span>${esc(s.duration)}</span></div>
+    ${advDis(spellFmt(spellUi.text ? highlight(s.text + more, terms) : s.text + more))}
+  </article><p class="spsrc">${s.source ? esc(s.source) + " (D&amp;D Beyond, your own copy)" : "SRD 5.2 by Wizards of the Coast LLC, CC BY 4.0."}</p>`;
+  $("spCard").scrollTop = 0;
+  $("spCard").querySelectorAll(".meta [data-cls]").forEach(b => b.onclick = () => { spellUi.cls = b.dataset.cls; spellUiSave(); spellBar(); spellRender(); });
+}
+$("spList").addEventListener("click", e => { const li = e.target.closest("li.spi"); if (li) { spellSel = li.dataset.id; spellCardShow(); } });
+$("spQ").addEventListener("input", () => spells && spellRender());
+$("spText").onchange = () => { spellUi.text = $("spText").checked; spellUiSave(); if (spells) spellRender(); };
+$("spellDlg").addEventListener("keydown", e => {   // ↑ ↓ move through the list (also from the search box)
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); $("spellDlg").close(); return; }   // close, not just clear the search box (and keep the battle open)
+  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || !spellShown.length || e.target === $("spText")) return;
+  e.preventDefault();
+  let i = spellShown.findIndex(s => s.id === spellSel);
+  i = e.key === "ArrowDown" ? Math.min(spellShown.length - 1, i + 1) : Math.max(0, i - 1);
+  spellSel = spellShown[i].id; spellCardShow();
+});
 document.querySelectorAll("dialog.ref").forEach(dlg => {
   dlg.querySelector(".refClose").onclick = () => dlg.close();
   dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });   // click outside closes
@@ -1043,6 +1329,7 @@ document.addEventListener("keydown", e => {
   if (document.querySelector("dialog.ref[open]")) return;   // the window handles Esc itself
   if ((e.key === "c" || e.key === "C") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { showConditions(); return; }
   if ((e.key === "r" || e.key === "R") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { showActions(); return; }
+  if ((e.key === "s" || e.key === "S") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); showSpells(); return; }
   if (e.key === "Escape" && battleView && !typing(el)) { setBattleView(false); return; }
   if ((e.key === "l" || e.key === "L") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { toggleLibrary(); return; }
   if ((e.key === "m" || e.key === "M") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { toggleHead(); return; }
@@ -1292,6 +1579,7 @@ try { if (localStorage.getItem(ENC_KEY + ".open")) showEnc(true); } catch {}
 function loadText(text, from) {
   let data;
   try { data = JSON.parse(text); } catch (err) { alert("Not valid JSON: " + err.message); return; }
+  if (Array.isArray(data.spells)) { spells = null; try { spellsIngest(text); showSpells(); } catch (err) { alert(err.message); } return; }   // a dropped spells.json
   if (Array.isArray(data.battles)) { if (monsters.length) encImport(text); else alert("That is an encounter file. Load monsters.json first."); return; }
   try { localStorage.setItem(CACHE_KEY, text); } catch {}
   ingest(data, from);
@@ -1330,7 +1618,9 @@ function appApi() {
     try { ingest(JSON.parse(cached), "cached copy – Load file… to refresh"); return; } catch {}
   }
   $("loader").hidden = false;
-})();
+})().then(() => spellsLoad()).then(ok => {   // the spells too, so spell names in the statblocks become links
+  if (ok && monsters.length) renderDetail(selKey, true);
+});
 </script>
 </body>
 </html>

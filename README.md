@@ -2,7 +2,7 @@
 
 Two small Windows desktop apps for running D&D 5e (2024 rules) battles at the table.
 
-- **Encounter Builder** (`encounter-builder.html`): browse and filter the monster library, build an encounter with several battles and see their XP against the 2024 budget. **Run battle** shows the battle's statblocks side by side, with Conditions and Quick rules one key away. **Excel tracker…** makes the combat tracker as an Excel file.
+- **Encounter Builder** (`encounter-builder.html`): browse and filter the monster library, build an encounter with several battles and see their XP against the 2024 budget. **Run battle** shows the battle's statblocks side by side, with Conditions, Quick rules and Spells one key away. **Spells** has the 339 SRD 5.2 spells: search by name (or in the descriptions), or pick a class to get its spell list by level. Each spell shows its attack or save, damage dice and damage type at a glance, and the spell names in a monster's Spellcasting open the spell. **Excel tracker…** makes the combat tracker as an Excel file.
 - **Combat Tracker** (`combat-tracker.html`): initiative, HP, temp HP, damage, conditions and concentration for one battle per sheet, plus tick boxes for Legendary Resistance, Legendary actions, X/Day and Recharge abilities and for allies' death saves. **Statblock** shows the statblock of the enemy you click next to the sheet, so one screen is enough. It opens the encounter files that the Encounter Builder exports.
 
 The monster library that comes with it has the 331 monsters and animals of the SRD 5.2.
@@ -22,4 +22,4 @@ Put your own monster files (stat blocks from books you own, homebrew) in `Encoun
 
 ## License
 
-The code is under the [MIT License](LICENSE). The monster data is not: it includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+The code is under the [MIT License](LICENSE). The monster and spell data is not: it includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

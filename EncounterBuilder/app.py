@@ -226,6 +226,28 @@ class Api:
         except Exception as e:  # noqa: BLE001 - the page shows the error and falls back to monsters.json
             return {'ok': False, 'error': str(e)}
 
+    def spells(self):
+        """The spell list as text: the SRD spells.json plus the spell files in the private folders (any .json with
+        a "spells" list, e.g. spells-ddb.json from import_spells.py --ddb). For the same id a private spell wins."""
+        try:
+            with open(os.path.join(HERE, 'spells.json'), encoding='utf-8') as f:
+                data = json.load(f)
+            by_id = {s['id']: s for s in data['spells']}
+            extra = 0
+            for path in encounter.monster_files()[1:]:
+                try:
+                    with open(path, encoding='utf-8') as f:
+                        d = json.load(f)
+                except (OSError, ValueError):
+                    continue
+                if isinstance(d, dict) and isinstance(d.get('spells'), list):
+                    by_id.update({s['id']: s for s in d['spells'] if isinstance(s, dict) and 'id' in s})
+                    extra += 1
+            data['spells'] = sorted(by_id.values(), key=lambda s: s['name'].lower())
+            return {'ok': True, 'text': json.dumps(data, ensure_ascii=False), 'files': extra}
+        except Exception as e:  # noqa: BLE001 - the page falls back to fetching spells.json
+            return {'ok': False, 'error': str(e)}
+
     def build(self, enc):
         """Build '<session> - CombatTracker.xlsx' in a folder the user picks."""
         if not isinstance(enc, dict) or not enc.get('battles'):
