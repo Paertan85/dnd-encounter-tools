@@ -285,8 +285,11 @@ html.noseg #delSheet::before { content: "🗑"; }
 
 /* --- touch screen (a finger, not a mouse): bigger things to tap. A laptop with a mouse is not affected. --- */
 @media (pointer: coarse) {
-  #bar { gap: 4px; padding: 6px 8px; }
-  #bar button { min-height: 44px; padding: 0 14px; }
+  /* all commands in one row from about 830px wide: little padding, no "19px" between A− and A+ */
+  #bar { gap: 2px; padding: 6px 4px; }
+  #bar button { min-height: 44px; min-width: 44px; padding: 0 8px; justify-content: center; }
+  #bar .sep { margin: 0 3px; }
+  #sizeTxt { display: none; }
   #tabs button { padding: 12px 18px; }
   #tabs .x { padding: 12px 16px; }
   #sbGrip { width: 20px; touch-action: none; }
@@ -720,7 +723,7 @@ function render(focus) {
     const x = calc(r);
     return `<tr data-id="${r.id}" class="${r.kind}${x.down ? " down" : ""}">
       <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
-  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. Click <b>Import encounter</b> to open an encounter .json file (<b>Export JSON…</b> in the Encounter Builder) and make sheets from its battles, or <b>Add enemy</b> / <b>Add ally</b> to add rows by hand.</td></tr>`;
+  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. ${TOUCH ? "Tap <b>📂 Import</b>" : "Click <b>Import encounter</b>"} to open an encounter .json file (<b>Export JSON…</b> in the Encounter Builder) and make sheets from its battles, or ${TOUCH ? "<b>+ Enemy</b> / <b>+ Ally</b>" : "<b>Add enemy</b> / <b>Add ally</b>"} to add rows by hand.</td></tr>`;
   $("sheet").innerHTML = colg + head + `<tbody>${body}</tbody>`;
   const wOf = k => (COLS.find(c => c.k === k) || { w: 0 }).w;   // where the frozen Name (and #) start
   $("sheet").style.setProperty("--l2", `calc(${3.4 + wOf("roll")} * var(--u) + .7em)`);
@@ -1374,7 +1377,8 @@ $("sbGrip").addEventListener("pointerdown", e => {
 $("wrap").addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); size(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
 function themeLabel() {
   const dark = document.documentElement.dataset.theme === "dark";
-  $("themeBtn").innerHTML = dark ? '<i class="i">&#xE706;</i>Light mode' : '<i class="i">&#xE708;</i>Dark mode';
+  if (TOUCH) $("themeBtn").setAttribute("aria-label", dark ? "Light mode" : "Dark mode");
+  $("themeBtn").innerHTML = TOUCH ? (dark ? "☀️" : "🌙") : dark ? '<i class="i">&#xE706;</i>Light mode' : '<i class="i">&#xE708;</i>Dark mode';
   $("themeBtn").title = dark ? "Switch to light mode (the Encounter Builder follows)" : "Switch to dark mode (the Encounter Builder follows)";
 }
 $("themeBtn").onclick = () => { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); themeLabel(); };
@@ -1398,6 +1402,13 @@ function toast(html, canUndo) {
 }
 $("toast").onclick = e => { if (e.target.id === "toastUndo") undo(); $("toast").hidden = true; };
 
+// tablet: short names with a sign instead of the Windows icons, so the commands fit in one row above the sheet
+// (the full name is still in each button's tooltip)
+if (TOUCH) {
+  document.documentElement.classList.add("noseg");
+  for (const [id, t] of [["rollBtn", "🎲 Roll"], ["sortBtn", "⇅ Sort"], ["addEnemy", "+ Enemy"], ["addAlly", "+ Ally"], ["importBtn", "📂 Import"],
+    ["resetBtn", "↺ Reset"], ["undoBtn", "↶ Undo"], ["sbBtn", "📖 Statblock"], ["easyBtn", "Compact"]]) $(id).lastChild.textContent = t;
+}
 applyView(); themeLabel(); render();
 loadMonsters().then(m => { if (m) render(focusedCell()); });
 takeIncoming();   // the Uses column and the statblocks need the library
