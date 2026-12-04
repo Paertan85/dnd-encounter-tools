@@ -69,6 +69,11 @@ button:hover { border-color: var(--accent); }
 label.chk { display: flex; gap: 4px; align-items: center; color: var(--muted); white-space: nowrap; }
 .cr-range { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .cr-range select { padding: 5px 4px; }
+/* the filters and sorting: part of the header row, hidden with ⚙ Filters */
+#filters { display: contents; }
+header.nofilt #filters { display: none; }
+#filtBtn.set { font-weight: 700; color: var(--accent); border-color: var(--accent); }   /* hidden, but some filter is set */
+#filtBtn.on, #encBtn.on { background: var(--accent-soft); border-color: var(--accent); }
 /* Light, A− A+ and Classic Mode sit on the far right of the header */
 .hright { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 
@@ -350,6 +355,7 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
 /* --- touch screen (a finger, not a mouse): bigger things to tap. A laptop with a mouse is not affected. --- */
 @media (pointer: coarse) {
   header { gap: 10px; }
+  header h1 { display: none; }   /* the tablet needs the room more than the name */
   header input, header select, header button, .bbar button, #enc button, #enc input, .ch button, .ch input[type=search], .spbar button, #loader button { min-height: 42px; padding: 6px 12px; }
   .cr-range select { padding: 6px; }
   label.chk input { width: 22px; height: 22px; min-height: 0; }
@@ -377,6 +383,8 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
 <header>
   <h1>Encounter Builder</h1>
   <input id="q" type="search" placeholder="Search name… (/ to focus)" autocomplete="off">
+  <button id="filtBtn" aria-controls="filters" title="Show or hide the filters and sorting (the search stays)">⚙ Filters</button>
+  <span id="filters">
   <label class="chk"><input type="checkbox" id="fulltext"> search text</label>
   <span class="cr-range">CR <select id="crMin"></select>–<select id="crMax"></select></span>
   <select id="type"><option value="">All types</option></select>
@@ -397,6 +405,8 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
   </select>
   <button id="reset" title="Clear filters">Reset</button>
   <button id="reload" title="Load a different monsters.json">Load file…</button>
+  </span>
+  <button id="encBtn" title="Show or hide the Encounter panel">⚔ Encounter</button>
   <button id="trackerBtn" title="Open the Combat Tracker (initiative, HP, conditions) in its own window and send it this encounter, if it changed since last time (Shift+click: send it anyway)">📋 Tracker</button>
   <span class="hright">
     <button id="themeBtn"></button>
@@ -609,6 +619,7 @@ function apply() {
   filtered.sort((a,b) => dir * key(a,b) || (sort === "name" ? dir : 1) * byName(a,b));
   renderList();
   saveHash();
+  filtLabel();
 }
 
 // "A → Z" for name and habitat, "Low → high" for numbers
@@ -966,6 +977,30 @@ $("reset").onclick = () => {
   $("crMin").value = "0"; $("crMax").value = "30"; $("sort").value = "name"; $("sortDir").value = "asc"; $("fulltext").checked = false;
   apply();
 };
+// ⚙ Filters: show or hide the filters and sorting. Hidden at first on a tablet (they take three rows there), shown on a PC;
+// the choice is remembered. While hidden, the button says how many filters are set, so a short list is no surprise.
+const FILT_KEY = "monsterBrowser.filtersHidden";
+var filtHidden = matchMedia("(pointer: coarse)").matches;
+try { const v = localStorage.getItem(FILT_KEY); if (v !== null) filtHidden = v === "1"; } catch {}
+function filtLabel() {
+  const n = ["type", "size", "align", "habitat", "source"].filter(id => $(id).value).length
+    + ($("crMin").value !== "0" || $("crMax").value !== "30" ? 1 : 0) + ($("fulltext").checked ? 1 : 0);
+  const b = $("filtBtn");
+  b.textContent = filtHidden && n ? `⚙ Filters (${n})` : "⚙ Filters";
+  b.classList.toggle("set", filtHidden && n > 0);
+  b.classList.toggle("on", !filtHidden);
+  b.setAttribute("aria-expanded", String(!filtHidden));
+}
+function showFilters(on) {
+  filtHidden = !on;
+  document.querySelector("header").classList.toggle("nofilt", filtHidden);
+  try { localStorage.setItem(FILT_KEY, filtHidden ? "1" : "0"); } catch {}
+  filtLabel();
+}
+$("filtBtn").onclick = () => showFilters(filtHidden);   // the count updates in apply()
+document.querySelector("header").classList.toggle("nofilt", filtHidden);
+filtLabel();
+$("encBtn").onclick = () => showEnc($("enc").hidden);
 $("list").addEventListener("click", e => { if (e.target.closest("a.ddb")) return;
   const ad = e.target.closest(".ladd"); if (ad) { e.stopPropagation(); encAdd(ad.closest("li").dataset.key, e.shiftKey ? 5 : 1); return; } const li = e.target.closest("li"); if (li) select(li.dataset.key); });
 // true while the user is typing in a field, so shortcuts don't steal "/" or the arrow keys
@@ -1460,6 +1495,7 @@ function rateXp(xp, [low, mod, high]) {
 }
 function showEnc(on, remember = true) {   // remember: false when the battle view hides/shows it, so the next start isn't affected
   $("enc").hidden = !on; $("main").classList.toggle("enc-open", on); const be = $("bvEnc"); if (be) be.classList.toggle("on", on);
+  $("encBtn").classList.toggle("on", on); $("encBtn").setAttribute("aria-pressed", String(on));
   if (remember) try { localStorage.setItem(ENC_KEY + ".open", on ? "1" : ""); } catch {}
 }
 function renderEnc(full) {
