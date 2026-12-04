@@ -363,8 +363,12 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
   #spList li.spi { padding: 10px 12px; }
   .spell .meta button { padding: 4px 10px; }
   #encClose { min-width: 44px; }
-  /* Run battle: three statblocks side by side on a tablet held sideways (from about 830px wide); upright: two */
-  .cards.battle.multi .sb { min-width: min(260px, 100%); padding: 10px 12px; }
+  /* Run battle: the statblocks use the whole width, no room left at the sides. Up to as many columns as there are
+     monsters (at most 4), each at least 260px: three on a tablet held sideways (from about 820px wide), two upright */
+  main.fight #detail { padding: 0 4px 40px; }
+  .cards.battle.multi { display: grid; gap: 8px; align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(max(min(260px, 100%), calc((100% - (var(--cols) - 1) * 8px) / var(--cols))), 1fr)); }
+  .cards.battle.multi .sb { min-width: 0; max-width: none; padding: 10px 12px; }
   .cards.battle .esec { padding-left: 9px; }
 }
 </style>
