@@ -16,6 +16,17 @@ You need Windows and Python 3.
 
 Without building: `EncounterBuilder\Encounter Builder.bat` starts the same app with your normal Python. The two `.html` pages also work in a browser on their own; drop `EncounterBuilder\monsters.json` on the Encounter Builder page once.
 
+## On a tablet
+
+Both tools also run as a website, with bigger buttons for fingers and a layout for a tablet held either way. Nothing to install:
+
+- Encounter Builder: https://paertan85.github.io/dnd-encounter-tools/encounter-builder.html
+- Combat Tracker: https://paertan85.github.io/dnd-encounter-tools/combat-tracker.html
+
+Open a link in Chrome, then ⋮ → **Add to Home screen**: the tool gets its own icon and opens full screen like an app. After the first visit it also works without internet (`sw.js` keeps an offline copy). When the website changes, the tablet shows the new version the second time you open the tool.
+
+The tablet keeps its own encounters and sheets. To move an encounter between the PC and the tablet, use **Export JSON…** and **Open…** / **Import encounter**. Monsters in your `private` folder are not on the website, only the SRD library.
+
 ## Your own monsters and party
 
 Put your own monster files (stat blocks from books you own, homebrew) in `EncounterBuilder\private\`. Git never tracks that folder, and the tools add every monster `.json` in it to the SRD library. Your own `party.json` and tracker template go there too. See [EncounterBuilder/private/README.md](EncounterBuilder/private/README.md) and [EncounterBuilder/README.md](EncounterBuilder/README.md).

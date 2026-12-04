@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Combat Tracker</title>
+<link rel="manifest" href="EncounterBuilder/tracker.webmanifest">
+<link rel="icon" href="EncounterBuilder/icons/tracker-192.png">
+<meta name="theme-color" content="#f3f3f3">
 <script>
+// the website (https): keep an offline copy, for the tablet at the table (sw.js). Not in the PC program.
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 // same theme setting as the Encounter Builder, so both windows are light or dark together
 (function () {
   var saved = null, mq = matchMedia("(prefers-color-scheme: dark)");
@@ -14,6 +19,8 @@
   mq.addEventListener("change", apply);
   window.setTheme = function (t) { saved = t; try { localStorage.setItem("monsterBrowser.theme", t); } catch (e) {} apply(); };
   addEventListener("storage", function (e) { if (e.key === "monsterBrowser.theme") { saved = e.newValue; apply(); if (window.themeLabel) themeLabel(); } });
+  // the button icons come from a Windows font: elsewhere (an Android tablet) they would be empty boxes, so they are left out there
+  if (!/Windows/.test(navigator.userAgent)) document.documentElement.classList.add("noseg");
 })();
 </script>
 <style>
@@ -267,6 +274,36 @@ body.easy #pop { font-size: 18px; max-width: 600px; } body.easy #pop h4 { font-s
 #toast button { background: transparent; color: #8cc8ff; border: 1px solid #8cc8ff; border-radius: 4px; padding: 3px 12px; cursor: pointer; font-weight: 700; }
 #toast[hidden] { display: none; }
 #toast b { color: #ffd54f; }
+
+/* --- not Windows (a tablet): no icon font, so no icons; the two icon-only tab buttons get a sign --- */
+html.noseg .i { display: none; }
+html.noseg #addSheet::before { content: "+"; font-weight: 700; font-size: 1.2em; }
+html.noseg #delSheet::before { content: "🗑"; }
+
+/* --- narrow screen (a tablet held upright): the statblock panel takes at most half, so the sheet keeps room --- */
+@media (max-width: 1000px) { #sb { max-width: 50vw; } }
+
+/* --- touch screen (a finger, not a mouse): bigger things to tap. A laptop with a mouse is not affected. --- */
+@media (pointer: coarse) {
+  #bar { gap: 4px; padding: 6px 8px; }
+  #bar button { min-height: 44px; padding: 0 14px; }
+  #tabs button { padding: 12px 18px; }
+  #tabs .x { padding: 12px 16px; }
+  #sbGrip { width: 20px; touch-action: none; }
+  #sb .kinds button { padding: 8px 14px; }
+  th.tgl button { font-size: 1.7em; }
+  .bx { width: 1.65em; height: 1.65em; }
+  .ug, .dsg { gap: 5px; }
+  td.conc input { width: 1.5em; height: 1.5em; }
+  #pop button { padding: 10px 12px; }
+  #pop .grid { gap: 6px; }
+  #pop .menu button { padding: 12px 14px; }
+  #pop .pick label { padding: 11px 8px; }
+  #pop .acts button { padding: 10px 18px; }
+  #pop .acts button.primary { padding: 10px 24px; }
+  #pop .row input, #pop .ties input { padding: 8px 10px; }
+  #toast button { padding: 8px 16px; }
+}
 </style>
 </head>
 <body class="easy">
@@ -300,6 +337,7 @@ body.easy #pop { font-size: 18px; max-width: 600px; } body.easy #pop h4 { font-s
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TOUCH = matchMedia("(pointer: coarse)").matches;   // a tablet: tapping, no mouse, no hover
 const KEY = "combatTracker.state", PARTY_KEY = "combatTracker.party", VIEW_KEY = "combatTracker.view";
 const ENC_KEY = "monsterBrowser.encounter", MON_CACHE = "monsterBrowser.data";   // the Encounter Builder's keys (old name kept so saved data survives)
 const CONDITIONS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible", "Paralyzed",
@@ -523,7 +561,7 @@ function statblockHtml(id) {
   const secs = (m.sections || []).map(s => {
     const [, cls, icon] = SEC.find(([re]) => re.test(s.h)) || [null, "trait", "◆"];
     return `<section class="esec s-${cls}"><h3><span aria-hidden="true">${icon}</span>${esc(s.h)}</h3>
-      ${(s.items || []).map(([n, t]) => `<p>${n ? `<span class="in">${esc(n).replace(/\((Recharge \d(?:\s*[–-]\s*\d)?)\)/i, "($1 on a 1d6)")}</span>` : ""}${fmtEasy(t)}</p>`).join("")}</section>`;
+      ${(s.items || []).map(([n, t]) => `<p>${n ? `<span class="in">${esc(n).replace(/\((Recharge) (\d)(?:\s*[–-]\s*(\d))?\)/i, (m, w, lo, hi) => `(${w}: ${hi && hi !== lo ? lo + "–" + hi : lo} on a 1d6)`)}</span>` : ""}${fmtEasy(t)}</p>`).join("")}</section>`;
   }).join("");
   return `<article class="sbc">
     <h2>${esc(m.name)}${m.ddb ? `<a href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
@@ -691,7 +729,8 @@ function render(focus) {
     `<button data-i="${i}" class="${i === state.cur ? "on" : ""}" draggable="true" title="Double-click to rename. Drag to move.">${esc(sh.title)}</button>`).join("")
     + `<button class="x" id="addSheet" title="New sheet with the same allies" aria-label="New sheet"><i class="i">&#xE710;</i></button>`
     + `<button class="x" id="delSheet" title="Delete this sheet (the last one leaves an empty sheet)" aria-label="Delete sheet"><i class="i">&#xE74D;</i></button>`
-    + `<span class="hint">Enter moves down · Tab moves right · type 7+5 in a damage cell · -10 or +10 in Current · double-click a tab to rename it, drag it to move it</span>`;
+    + `<span class="hint">${TOUCH ? "Tap a row number for colour, copy, move and delete · one hit per damage cell · double-tap a tab to rename it"
+      : "Enter moves down · Tab moves right · type 7+5 in a damage cell · -10 or +10 in Current · double-click a tab to rename it, drag it to move it"}</span>`;
   if (focus) focusCell(focus.id, focus.k);
   renderSb();
 }
@@ -707,12 +746,14 @@ function cellHtml(r, c, x, rows) {
   if (c.t === "uses") return `<td class="${c.cls}">${r.kind === "party" ? dsHtml(r) : usesHtml(r)}</td>`;
   if (c.t === "hp") return `<td class="${c.cls} ${x.cls}" data-c="chp"><input data-k="chp" value="${esc(x.chp ?? "")}" spellcheck="false" autocomplete="off" aria-label="Current HP: type -10 for damage, +10 for healing"></td>`;
   if (c.k === "thp") { const bad = Number.isNaN(num(thpLast(r)));
-    return `<td class="${c.cls}${bad ? " bad" : ""}"><input data-k="thp" value="${bad ? esc(thpLast(r)) : x.temp || ""}" spellcheck="false" autocomplete="off"></td>`; }
+    return `<td class="${c.cls}${bad ? " bad" : ""}"><input data-k="thp" value="${bad ? esc(thpLast(r)) : x.temp || ""}" spellcheck="false" autocomplete="off" inputmode="numeric"></td>`; }
   const bad = (c.f || ["roll", "ac", "mhp"].includes(c.k)) && Number.isNaN(num(v)) ? " bad" : "";
   const extra = c.k === "name" ? ` list="${r.kind === "enemy" ? "mlist" : ""}" placeholder="${r.kind === "enemy" ? "monster name" : "name"}"` : "";
   const paint = c.k === "name" && r.color
     ? ` style="background:${r.color};color:${inkFor(r.color)}" title="${esc(colourName(r.color))}${r.kind === "enemy" ? " miniature" : ""}"` : "";
-  return `<td class="${c.cls}${bad}"${paint}><input data-k="${c.k}" value="${esc(v)}" spellcheck="false" autocomplete="off"${extra}></td>`;
+  // number cells: a tablet shows its number keypad (a computer ignores this)
+  const pad = c.f || ["roll", "ac", "dc", "mhp"].includes(c.k) ? ` inputmode="numeric"` : "";
+  return `<td class="${c.cls}${bad}"${paint}><input data-k="${c.k}" value="${esc(v)}" spellcheck="false" autocomplete="off"${extra}${pad}></td>`;
 }
 // after typing: only the numbers that depend on it change, so the cell keeps the cursor
 function refresh() {

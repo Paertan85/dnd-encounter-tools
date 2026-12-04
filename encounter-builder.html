@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Encounter Builder</title>
+<link rel="manifest" href="EncounterBuilder/builder.webmanifest">
+<link rel="icon" href="EncounterBuilder/icons/builder-192.png">
+<meta name="theme-color" content="#fffdf8">
 <script>
+// the website (https): keep an offline copy, for the tablet at the table (sw.js). Not in the PC program.
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 // theme: the saved choice from the 🌙/☀️ button, otherwise the Windows / browser setting
 (function () {
   var saved = null, mq = matchMedia("(prefers-color-scheme: dark)");
@@ -331,6 +336,33 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
   main.fight:not(.showing) #listWrap { display: flex; }
   .back { display: inline-block; }
   .abil { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* --- narrow screen (a tablet held upright): the encounter panel lies over the right side instead of taking a
+   third column, so the statblock keeps its room. ✕ (or ⚔ Encounter) closes it. --- */
+@media (max-width: 1000px) {
+  main.enc-open { grid-template-columns: minmax(240px, 300px) 1fr; }
+  main.fight.enc-open { grid-template-columns: 1fr; }
+  #enc { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 92vw); z-index: 30; box-shadow: -8px 0 28px rgba(0,0,0,.3); }
+}
+@media (max-width: 760px) { main.enc-open { grid-template-columns: 1fr; } }
+
+/* --- touch screen (a finger, not a mouse): bigger things to tap. A laptop with a mouse is not affected. --- */
+@media (pointer: coarse) {
+  header { gap: 10px; }
+  header input, header select, header button, .bbar button, #enc button, #enc input, .ch button, .ch input[type=search], .spbar button, #loader button { min-height: 42px; padding: 6px 12px; }
+  .cr-range select { padding: 6px; }
+  label.chk input { width: 22px; height: 22px; min-height: 0; }
+  #list li { padding: 10px 12px; }
+  #list .ladd { min-height: 36px; min-width: 44px; padding: 0 8px; font-size: 16px; }
+  #encList li { padding: 8px 0; }
+  #encList .ctl { gap: 6px; }
+  #encList .ctl button { min-width: 42px; padding: 6px 8px; }
+  #encList .ctl input { width: 56px; }
+  .pin, .defeat, .add { padding: 9px 12px; }
+  #spList li.spi { padding: 10px 12px; }
+  .spell .meta button { padding: 4px 10px; }
+  #encClose { min-width: 44px; }
 }
 </style>
 </head>
@@ -701,7 +733,7 @@ function easyCardHtml(x, terms, extra = "") {
     const [, cls, icon] = SEC.find(([re]) => re.test(s.h)) || [null, "trait", "◆"];
     return `<section class="esec s-${cls}">
       <h3><span aria-hidden="true">${icon}</span>${esc(s.h)}</h3>
-      ${(s.items||[]).map(([n, t]) => `<p>${n ? `<span class="in">${highlight(esc(n).replace(/\((Recharge \d(?:\s*[–-]\s*\d)?)\)/i, "($1 on a 1d6)"), terms)}</span>` : ""}${withSpellLinks(n, t, terms, fmtEasy, true)}</p>`).join("")}
+      ${(s.items||[]).map(([n, t]) => `<p>${n ? `<span class="in">${highlight(esc(n).replace(/\((Recharge) (\d)(?:\s*[–-]\s*(\d))?\)/i, (m, w, lo, hi) => `(${w}: ${hi && hi !== lo ? lo + "–" + hi : lo} on a 1d6)`), terms)}</span>` : ""}${withSpellLinks(n, t, terms, fmtEasy, true)}</p>`).join("")}
     </section>`;
   }).join("");
   return `

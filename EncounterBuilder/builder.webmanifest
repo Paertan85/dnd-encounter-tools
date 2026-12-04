@@ -1,0 +1,15 @@
+{
+  "name": "Encounter Builder",
+  "short_name": "Encounters",
+  "description": "D&D 5e (2024) monster library, encounter builder and battle view",
+  "id": "../encounter-builder.html",
+  "start_url": "../encounter-builder.html",
+  "scope": "../encounter-builder",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#fffdf8",
+  "icons": [
+    { "src": "icons/builder-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/builder-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
