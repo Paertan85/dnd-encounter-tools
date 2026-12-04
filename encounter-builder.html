@@ -468,7 +468,7 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
     <label class="chk" title="Also find words in the spell descriptions, e.g. &quot;fire&quot; or &quot;Prone&quot;"><input type="checkbox" id="spText"> Search descriptions too</label>
     <span class="sp"></span>
     <span id="spCount"></span>
-    <button class="refClose" title="Close (Esc)">✕ Close</button>
+    <button class="refClose" title="Close (Esc)" autofocus>✕ Close</button>
   </div>
   <div class="spbar" id="spBar"></div>
   <div class="spbody">
@@ -485,6 +485,7 @@ const CRS = ["0","1/8","1/4","1/2",...Array.from({length:30},(_,i)=>String(i+1))
 const CACHE_KEY = "monsterBrowser.data";   // storage keys keep the app's old name (Monster Browser) so saved data survives the rename
 
 const $ = id => document.getElementById(id);
+const TOUCH = matchMedia("(pointer: coarse)").matches;   // a tablet: tapping, an on-screen keyboard
 let monsters = [];   // [{key, m, crNum, ctype, size, hay, full}]
 let filtered = [];
 let selKey = null;
@@ -1331,7 +1332,9 @@ async function showSpells(id) {   // id: open at that spell (a link in a statblo
     if (spellUi.cls && !want.classes.includes(spellUi.cls)) spellUi.cls = "";
   }
   spellBar(); spellRender();
-  $("spQ").focus(); $("spQ").select();
+  // PC: the cursor in the search, ready to type. Tablet: not, or its keyboard pops up over the spell (tap the search to type);
+  // the window then starts on ✕ Close (autofocus), not on the search
+  if (!TOUCH) { $("spQ").focus(); $("spQ").select(); }
 }
 $("spFile").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(t => { try { spellsIngest(t); showSpells(); } catch (err) { alert("Not a spells.json: " + err.message); } }); };
 function spellBar() {
