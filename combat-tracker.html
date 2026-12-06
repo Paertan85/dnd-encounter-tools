@@ -118,7 +118,8 @@ td.uses { padding: 0 3px; }
 thead th.wrap { white-space: normal; }
 td.uses { white-space: normal; line-height: 1.5; }
 .ug { display: inline-flex; align-items: center; gap: 2px; margin-right: .7em; white-space: nowrap; }
-.ug .ul { border: 0; background: transparent; padding: 0 .25em 0 0; font-weight: 700; cursor: pointer; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ug .ul { border: 0; background: transparent; padding: 0 .25em 0 0; font-weight: 700; cursor: pointer; white-space: nowrap; }   /* the whole name: the column is made wide enough */
+td.spells .ug .ul { font-weight: 400; }   /* spell names in plain type: more of them fit on a line, so caster rows stay lower */
 .bx.rc { width: auto; padding: 0 .3em; font-weight: 400; }
 .bx.rc.on { text-decoration: line-through; }
 .ug.out .ul { opacity: .5; text-decoration: line-through; }
@@ -214,7 +215,8 @@ body.easy td.cond button { white-space: normal; line-height: 1.4; padding: 2px 3
 #tabs .x { padding: 6px 10px; color: var(--muted); }
 #tabs button.drag { opacity: .45; }
 #tabs button.before { box-shadow: inset 3px 0 0 var(--sel); } #tabs button.after { box-shadow: inset -3px 0 0 var(--sel); }
-#tabs .hint { margin-left: auto; align-self: center; color: var(--muted); font-size: 12px; white-space: nowrap; padding-left: 16px; }
+#tabs .hint { margin-left: auto; align-self: center; color: var(--muted); font-size: 13px; white-space: nowrap; padding-left: 16px; display: flex; gap: 18px; }
+#tabs .hint b { color: var(--ink); }
 
 /* --- small popups (conditions, row menu, import) and messages --- */
 #pop { position: fixed; z-index: 20; background: var(--bg); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: 8px;
@@ -311,16 +313,17 @@ html.noseg #delSheet::before { content: "🗑"; }
 </head>
 <body class="easy">
 <div id="bar" role="toolbar" aria-label="Commands">
+  <button id="importBtn" title="Open an encounter .json file (💾 Save… in the Encounter Builder) and make sheets from its battles. You can also drop the file on this window."><i class="i">&#xE8B5;</i>Import encounter</button>
+  <input type="file" id="encFile" accept=".json,application/json" hidden>
+  <span class="sep"></span>
   <button id="rollBtn" title="Roll initiative for enemies with an empty Roll: d20 + their bonus. Enemies of the same kind share one roll. Shift+click: one roll each."><i class="i">&#xE8B1;</i>Roll enemies</button>
   <button id="sortBtn" title="Sort the rows by Roll, highest first (Ctrl+S), then hide the Roll and # columns (› top left brings them back). Same Roll: highest Dexterity first; same Dexterity: you roll a d20 each and type the results"><i class="i">&#xE8CB;</i>Sort</button>
   <span class="sep"></span>
   <button id="addEnemy" title="Add an enemy row. Type a monster name and AC, DC, HP and notes fill in."><i class="i">&#xE710;</i>Add enemy</button>
   <button id="addAlly" title="Add a row for a player, companion or friendly NPC"><i class="i">&#xE710;</i>Add ally</button>
   <span class="sep"></span>
-  <button id="importBtn" title="Open an encounter .json file (💾 Save… in the Encounter Builder) and make sheets from its battles. You can also drop the file on this window."><i class="i">&#xE8B5;</i>Import encounter</button>
-  <input type="file" id="encFile" accept=".json,application/json" hidden>
-  <button id="resetBtn" title="Clear rolls, damage, healing, temp HP, conditions, uses and death saves in this sheet. The rows stay."><i class="i">&#xE72C;</i>Reset sheet</button>
   <button id="undoBtn" title="Undo (Ctrl+Z)"><i class="i">&#xE7A7;</i>Undo</button>
+  <button id="resetBtn" title="Clear rolls, damage, healing, temp HP, conditions, uses, spells and death saves in this sheet. The rows stay."><i class="i">&#xE72C;</i>Reset sheet</button>
   <span class="sp"></span>
   <button id="sbBtn" aria-pressed="false" title="Show the statblock of the enemy you click, on the right. Drag its left edge to make it wider."><i class="i">&#xE736;</i>Statblock</button>
   <span class="sep"></span>
@@ -504,6 +507,9 @@ function enemyRows(e) {
 }
 
 // ---------- limited uses, read from the statblock: Legendary Resistance (3/Day), Legendary actions, X/Day, Recharge ----------
+// and spells: "2/Day Each: Fireball, Invisibility" in a spell list (one row of boxes per spell), "1/Day: Spirit Guardians",
+// and X/Day abilities that cast a spell ("Misty Step (3/Day): The mage casts Misty Step"). Spells get spell: true and
+// their own Spells column; the rest stay under Uses.
 const usesCache = new Map();
 function usesOf(r) {
   const m = r.mid && MON && MON[r.mid]; if (!m) return [];
@@ -517,15 +523,27 @@ function usesOf(r) {
     else if ((x = text.match(/can take (\d+) legendary actions/i)))                 // 2014 wording
       add({ key: "Legendary actions", label: "Leg. act.", max: +x[1], tip: `Legendary actions: ${text}` });
     else if ((x = name.match(/\((\d+)\/Day/i)))
-      add({ key: base, label: /^Legendary Resistance$/i.test(base) ? "Leg. res." : base, max: +x[1], tip: `${name}: ${text}` });
+      add({ key: base, label: /^Legendary Resistance$/i.test(base) ? "Leg. res." : base, max: +x[1], tip: `${name}: ${text}`,
+        spell: /\bcasts?\b/i.test(text) });
     else if ((x = name.match(/\(Recharge (\d)(?:\s*[–-]\s*(\d))?\)/i)))
       add({ key: base, label: base, max: 1, rech: x[1] === "6" ? "6" : `${x[1]}–6`, tip: `${name}: after using it, roll a d6 at the start of each of its turns; on ${x[1] === "6" ? "a 6" : x[1] + "–6"} it can use it again.` });
     else if (/\(Recharge after a Short or Long Rest\)/i.test(name))
       add({ key: base, label: base, max: 1, tip: `${name}: ${text}` });
+    // a spell list: "…; 2/Day Each: Fireball, Invisibility; 1/Day Each: Cone of Cold, Fly". "Each": every spell has
+    // its own uses; without it the spells share them ("1/Day: Spirit Guardians" is one spell, so the same)
+    for (const y of text.matchAll(/(\d+)\/Day( Each)?\s*:\s*([^;]+)/gi)) {
+      const spells = y[3].replace(/\.\s*$/, "").split(/,\s*/).map(v => v.trim()).filter(Boolean);
+      const short = v => v.replace(/\s*\(.*?\)/g, "").trim();   // "Fly (self only)" -> "Fly"; the box's tooltip has all of it
+      const one = (label, full) => add({ key: "spell:" + label, label, max: +y[1], spell: true,
+        tip: `${full}: ${y[1]}/Day. Cast from ${name || "Spellcasting"}${m.tracker && m.tracker.dc ? `, spell save DC ${m.tracker.dc}` : ""}.` });
+      if (y[2] || spells.length === 1) spells.forEach(v => one(short(v), v));
+      else one(spells.map(short).join(" or "), spells.join(" or ") + " (shared)");
+    }
   }
   usesCache.set(r.mid, out);
   return out;
 }
+const spellsOf = r => usesOf(r).filter(u => u.spell);
 
 // ---------- the statblock panel (same look as Easy Read in the Encounter Builder) ----------
 const SEC = [[/legendary/i, "legend", "★"], [/bonus/i, "bonus", "⚡"], [/reaction/i, "react", "↺"], [/action/i, "action", "⚔"], [/trait/i, "trait", "◆"]];
@@ -666,7 +684,7 @@ function columns() {
   const nd = used("dmg") + 1, nh = used("heal") + 1;   // always one empty column to type in
   const group = (f, n, cls, hcls, tip) => { const { h, ws } = groupW(rows, f, n);
     return ws.map((w, i) => ({ k: f + i, f, i, h: i ? "" : h, tip, span: i ? 0 : n, w, t: "in", cls, hcls })); };
-  return [
+  const cols = [
     ...(hide ? [] : [
       { k: "roll", tip: "Roll: initiative. Type what the dice show. Roll enemies fills the empty enemy rolls.", h: "Roll", w: fitW("Roll", "20"), t: "in", cls: "r b roll fz fz1" },
       { k: "rank", tip: "#: place in the initiative order (calculated). Monsters of one kind share a place.", h: "#", w: fitW("#", "10"), t: "ro", cls: "c b grey fz fz2", hcls: "greyh" }]),
@@ -674,7 +692,7 @@ function columns() {
     { k: "ac", tip: "AC: Armor Class", h: "AC", w: fitW("AC", "20"), t: "in", cls: "r ac" },
     { k: "dc", tip: "DC: save DC of the creature's spells and abilities", h: "DC", w: fitW("DC", "20"), t: "in", cls: "r" },
     { k: "mhp", tip: "Max: Max HP", h: "Max", w: fitW("Max", "300"), t: "in", cls: "r" },
-    { k: "chp", tip: "Current: current HP (calculated): Max HP minus damage plus healing, never below 0 (healing at 0 HP starts from 0). Type -10 for 10 damage or +10 for 10 healing (sums work: -4-3 is 7 damage): it goes into the next empty Damage or Heal cell. Green: full. Yellow: hurt. Red: half or less. Dark grey: 0. Blue: above max.", h: "Current", w: fitW("Current", "300", view.easy ? 1.12 : 1), t: "hp", cls: "r chp", hcls: "greyh" },
+    { k: "chp", tip: "Current: current HP (calculated): Max HP minus damage plus healing, never below 0 (healing at 0 HP starts from 0). Type 25 to set it to 25, -10 for 10 damage or +10 for 10 healing (sums work: -4-3 is 7 damage). The change goes into the next empty Damage or Heal cell; setting it leaves the Temp HP as they are. Green: full. Yellow: hurt. Red: half or less. Dark grey: 0. Blue: above max.", h: "Current", w: fitW("Current", "300", view.easy ? 1.12 : 1), t: "hp", cls: "r chp", hcls: "greyh" },
     { k: "thp", tip: "Temp: temporary hit points. Type what the creature gets. Damage typed after that comes off the Temp HP first, and this cell counts down. A new value replaces the old one (Temp HP don't add up).", h: "Temp", w: fitW("Temp", "20"), t: "in", cls: "r b thp" },
     { k: "conc", tip: "Conc: concentrating. When it takes damage, the tracker shows the Constitution save DC.", h: "Conc", w: fitW("Conc", ""), t: "chk", cls: "c conc" },
     { k: "cond", tip: "Condition: click a cell to pick conditions. The column grows when one is picked. You can also type others, like Bless or Hex.", h: "Condition", w: condW(rows), t: "cond", cls: "cond" },
@@ -683,15 +701,52 @@ function columns() {
     { k: "net", tip: "Net dmg: all damage minus all healing (calculated). Damage that the Temp HP took is not counted.", h: "Net dmg", w: fitW("Net dmg", "300"), t: "ro", cls: "r grey", hcls: "greyh" },
     { k: "note2", tip: "Notes: player name, initiative bonus, resistances and so on. The column grows with the longest note. Hover a note to read all of it, each part (split at commas) on its own line.", h: "Notes", w: notesW(rows), t: "in", cls: "b note" },
     { k: "ddb", tip: "Link: opens the monster's page on D&D Beyond", h: "Link", w: fitW("Link", "↗"), t: "link", cls: "c link" },
-    // always there, far right: enemies' Uses, allies' Death saves
-    { k: "uses", t: "uses", cls: "uses", w: Math.max(17, fitW("Uses / Death saves", "")), h: "Uses / Death saves",
-      tip: "Uses (enemies): Legendary Resistance, Legendary actions, X/Day and Recharge, from the statblock. Click a box to tick it off. Click the name to clear its boxes (Legendary actions come back at the start of the monster's turn; a Recharge when the d6 says so). Death saves (allies): ✓ successes, ✗ failures. Click a box to tick it. Healing clears them." },
+    // always there: enemies' Uses, allies' Death saves
+    { k: "uses", t: "uses", cls: "uses", w: Math.max(17, usesW(rows, false, "Uses / Death saves", 22)), h: "Uses / Death saves",
+      tip: "Uses (enemies): Legendary Resistance, Legendary actions, X/Day and Recharge, from the statblock (spells are under Spells). Click a box to tick it off. Click the name to clear its boxes (Legendary actions come back at the start of the monster's turn; a Recharge when the d6 says so). Death saves (allies): ✓ successes, ✗ failures. Click a box to tick it. Healing clears them." },
   ];
+  // after it, only when a creature on the sheet has spells it can cast a limited number of times a day (so Uses / Death
+  // saves keep their place). It takes the room left on the screen, so it is in view without scrolling: as wide as two or
+  // three spells on a line when there is room, down to its widest spell (more lines in a caster's row) when there is not.
+  // If even its narrowest does not fit, Uses / Death saves first gives up room: its header goes on two lines.
+  if (rows.some(r => r.kind === "enemy" && spellsOf(r).length)) {
+    const room = () => ($("wrap").clientWidth || innerWidth) - wPx(3.4) - cols.reduce((t, c) => t + wPx(c.w) + 1, 0) - 4;
+    const uses = cols[cols.length - 1];
+    if (wPx(usesW(rows, true, "Spells", 0)) > room()) {
+      const narrow = Math.max(dsW(), usesW(rows, false, "Death saves", 0));   // one use per line
+      if (narrow < uses.w) { uses.w = narrow; uses.hcls = "wrap"; uses.h = "Uses / Death saves"; }   // breaks after "Uses /"
+    }
+    cols.push({ k: "spells", t: "spells", cls: "uses spells", w: usesW(rows, true, "Spells", 36, room()), h: "Spells",
+      tip: "Spells: the spells an enemy can cast only so many times a day, read from its statblock (\"2/Day Each: Fireball, Invisibility\" gives two boxes for each). Click a box when it casts one. Click the spell's name to clear its boxes." });
+  }
+  return cols;
 }
 // tick boxes: n boxes, the first `used` of them ticked; clicking box i ticks up to it, or unticks it if it was the last ticked
 const boxes = (n, used, attrs, cls, mark, what) => Array.from({ length: n }, (_, i) =>
   `<button class="bx ${cls}${i < used ? " on" : ""}" ${attrs} data-i="${i}" aria-pressed="${i < used}" aria-label="${esc(what)} ${i + 1}">${i < used ? mark : ""}</button>`).join("");
-const usesHtml = r => usesOf(r).map(u => {
+// Uses or Spells: a column as wide as its widest group (name and boxes), and wider, up to `cap` characters and the
+// `room` (px) left on the screen, so a creature's groups fit on one line; more than that wrap onto the next line in the cell
+function usesW(rows, spell, h, cap, room = Infinity) {
+  const fs = view.easy ? view.easySize : view.classicSize, bx = fs * .85 * (TOUCH ? 1.65 : 1.3) + (TOUCH ? 5 : 2);
+  const gw = u => btnPx(u.label, fs, !spell) + .25 * fs + (u.rech ? btnPx(u.rech, fs * .85, false) + .9 * fs : u.max * bx) + .7 * fs;
+  let one = 0, line = 0;
+  for (const r of rows) if (r.kind === "enemy") {
+    const g = usesOf(r).filter(u => !!u.spell === spell).map(gw);
+    if (g.length) { one = Math.max(one, Math.max(...g) - .7 * fs); line = Math.max(line, g.reduce((a, b) => a + b, 0)); }   // the space after the last one on a line is not needed
+  }
+  return toW(Math.max(headPx(h), one + 8, Math.min(line + 8, wPx(cap), room)), 99, 1.5);
+}
+// a name on a button: buttons don't take the sheet's Easy Read letter and word spacing, so measured without it
+function btnPx(t, fs, bold) {
+  measureCtx.font = `${bold ? 700 : 400} ${fs}px ${view.easy ? "Verdana, Tahoma, Arial, sans-serif" : '"Atkinson Hyperlegible", Verdana, Tahoma, Arial, sans-serif'}`;
+  return measureCtx.measureText(t).width;
+}
+// Death saves: ✓ and three boxes, ✗ and three boxes
+function dsW() {
+  const fs = view.easy ? view.easySize : view.classicSize, bx = fs * .85 * (TOUCH ? 1.65 : 1.3) + (TOUCH ? 5 : 2);
+  return toW(2 * (textPx("✓", fs, true) + 4 + 3 * bx) + .5 * fs + 8, 99, 1.5);
+}
+const usesHtml = (r, spell = false) => usesOf(r).filter(u => !!u.spell === spell).map(u => {
   const used = Math.min(u.max, r.used[u.key] | 0), a = `data-k="use" data-u="${esc(u.key)}"`;
   return `<span class="ug${used >= u.max ? " out" : ""}" title="${esc(u.tip)}"><button class="ul" ${a} data-i="-1">${esc(u.label)}</button>${u.rech   // a Recharge: one box that shows the d6 range
     ? `<button class="bx rc${used ? " on" : ""}" ${a} data-i="0" aria-pressed="${!!used}" aria-label="${esc(u.label)} used">${u.rech}</button>`
@@ -723,7 +778,7 @@ function render(focus) {
     const x = calc(r);
     return `<tr data-id="${r.id}" class="${r.kind}${x.down ? " down" : ""}">
       <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
-  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. ${TOUCH ? "Tap <b>📂 Import</b>" : "Click <b>Import encounter</b>"} to open an encounter .json file (<b>💾 Save…</b> in the Encounter Builder) and make sheets from its battles, or ${TOUCH ? "<b>+ Enemy</b> / <b>+ Ally</b>" : "<b>Add enemy</b> / <b>Add ally</b>"} to add rows by hand.</td></tr>`;
+  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">This sheet is empty.<br>${TOUCH ? "Tap <b>📂 Import</b>" : "Click <b>Import encounter</b>"} to make sheets from an encounter file (<b>💾 Save…</b> in the Encounter Builder).<br>Or ${TOUCH ? "tap <b>+ Enemy</b> or <b>+ Ally</b>" : "click <b>Add enemy</b> or <b>Add ally</b>"} to add rows by hand.</td></tr>`;
   $("sheet").innerHTML = colg + head + `<tbody>${body}</tbody>`;
   const wOf = k => (COLS.find(c => c.k === k) || { w: 0 }).w;   // where the frozen Name (and #) start
   $("sheet").style.setProperty("--l2", `calc(${3.4 + wOf("roll")} * var(--u) + .7em)`);
@@ -732,8 +787,10 @@ function render(focus) {
     `<button data-i="${i}" class="${i === state.cur ? "on" : ""}" draggable="true" title="Double-click to rename. Drag to move.">${esc(sh.title)}</button>`).join("")
     + `<button class="x" id="addSheet" title="New sheet with the same allies" aria-label="New sheet"><i class="i">&#xE710;</i></button>`
     + `<button class="x" id="delSheet" title="Delete this sheet (the last one leaves an empty sheet)" aria-label="Delete sheet"><i class="i">&#xE74D;</i></button>`
-    + `<span class="hint">${TOUCH ? "Tap a row number for colour, copy, move and delete · one hit per damage cell · double-tap a tab to rename it"
-      : "Enter moves down · Tab moves right · type 7+5 in a damage cell · -10 or +10 in Current · double-click a tab to rename it, drag it to move it"}</span>`;
+    + `<span class="hint">${(TOUCH
+      ? [["Tap a row number", "colour, copy, move, delete"], ["25, -10, +10", "in Current"], ["Double-tap a tab", "rename it"]]
+      : [["Enter", "next row"], ["Tab", "next cell"], ["25, -10, +10", "in Current"], ["7+5", "two hits in Damage"], ["Double-click a tab", "rename it"]])
+      .map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join("")}</span>`;
   if (focus) focusCell(focus.id, focus.k);
   renderSb();
 }
@@ -747,7 +804,8 @@ function cellHtml(r, c, x, rows) {
   if (c.t === "cond") return `<td class="${c.cls}"><button data-k="cond" title="${esc(r.cond.join(", ") || "Click to set conditions")}">${condHtml(r)}</button></td>`;
   if (c.t === "link") return `<td class="${c.cls}">${r.ddb ? `<a href="${esc(r.ddb)}" target="_blank" rel="noopener" tabindex="-1" title="Open on D&amp;D Beyond">↗</a>` : ""}</td>`;
   if (c.t === "uses") return `<td class="${c.cls}">${r.kind === "party" ? dsHtml(r) : usesHtml(r)}</td>`;
-  if (c.t === "hp") return `<td class="${c.cls} ${x.cls}" data-c="chp"><input data-k="chp" value="${esc(x.chp ?? "")}" spellcheck="false" autocomplete="off" aria-label="Current HP: type -10 for damage, +10 for healing"></td>`;
+  if (c.t === "spells") return `<td class="${c.cls}">${r.kind === "party" ? "" : usesHtml(r, true)}</td>`;
+  if (c.t === "hp") return `<td class="${c.cls} ${x.cls}" data-c="chp"><input data-k="chp" value="${esc(x.chp ?? "")}" spellcheck="false" autocomplete="off" aria-label="Current HP: type a number to set it, -10 for damage, +10 for healing"></td>`;
   if (c.k === "thp") { const bad = Number.isNaN(num(thpLast(r)));
     return `<td class="${c.cls}${bad ? " bad" : ""}"><input data-k="thp" value="${bad ? esc(thpLast(r)) : x.temp || ""}" spellcheck="false" autocomplete="off" inputmode="numeric"></td>`; }
   const bad = (c.f || ["roll", "ac", "mhp"].includes(c.k)) && Number.isNaN(num(v)) ? " bad" : "";
@@ -796,7 +854,7 @@ grid.addEventListener("focusin", e => {
 grid.addEventListener("input", e => {
   const el = e.target, k = el.dataset.k; if (!k || el.type === "checkbox" || el.tagName !== "INPUT") return;
   const r = rowById(el.closest("tr").dataset.id), c = COLS.find(c => c.k === k); if (!r || !c) return;
-  if (k === "chp") { el.closest("td").classList.toggle("bad", el.value !== focusVal && !hpChange(el.value)); return; }   // added when the cursor leaves
+  if (k === "chp") { el.closest("td").classList.toggle("bad", el.value !== focusVal && !hpChange(el.value, r)); return; }   // added when the cursor leaves
   if (!edited) { undoStack.push(editSnap); edited = true; }
   if (k === "thp") giveThp(r, el.value);   // only damage typed from now on comes off it
   else setVal(r, c, el.value);
@@ -810,12 +868,13 @@ grid.addEventListener("change", e => {
   const el = e.target, k = el.dataset.k; if (!k) return;
   const r = rowById(el.closest("tr").dataset.id); if (!r) return;
   if (el.type === "checkbox") { snap(); r.conc = el.checked; save(); return; }
-  if (k === "chp") {   // -10 / +10 in Current HP: into the next empty Damage or Heal cell
+  if (k === "chp") {   // 25 / -10 / +10 in Current HP: into the next empty Damage or Heal cell
     if (el.dataset.done) return;   // once only (Enter on the last row sends "change" and the browser sends it again)
     el.dataset.done = "1";
-    const h = hpChange(el.value);
-    if (h) { snap(); if (h.f === "heal") setHeal(r, filled(r.heal), h.v); else r.dmg[filled(r.dmg)] = h.v; save(); afterHp(r, h.f, h.v, focusChp); }
-    else if (el.value.trim()) toast("In <b>Current</b> type <b>-10</b> for 10 damage or <b>+10</b> for 10 healing");
+    const h = hpChange(el.value, r);
+    if (h && h.err) toast(h.err);
+    else if (h && h.v) { snap(); applyHp(r, h); save(); afterHp(r, h.f, h.v, focusChp); }
+    else if (!h && el.value.trim()) toast("In <b>Current</b> type <b>25</b> to set the HP to 25, <b>-10</b> for 10 damage or <b>+10</b> for 10 healing");
     setTimeout(() => render(focusedCell()));
     return;
   }
@@ -826,15 +885,34 @@ grid.addEventListener("change", e => {
   // a damage or heal value was added or cleared: one more or one less column (after the cursor has moved on)
   if (layout() !== LAYOUT) setTimeout(() => render(focusedCell()));
 });
-// typed in Current HP: a sum that starts with - or +. Below 0 is damage, above 0 healing: "-10" is 10 damage,
-// "-4-3" 7 damage (kept as "4+3" in the Damage cell, one hit per part), "+5+3" 8 healing, "-7+5" 2 damage ("7-5").
-// Anything else (a plain number, text, a sum of 0): null
-function hpChange(v) {
-  const s = String(v).replace(/\s/g, "").replace(/^=/, "").replace(/[−–]/g, "-"), n = num(s);
-  if (!/^[-+]/.test(s) || !Number.isFinite(n) || !n) return null;
+// typed in Current HP.
+// A number (or =number, or a sum like 30-5) sets the HP: the difference goes in as damage or healing, so the
+// Damage and Heal cells, Net dmg, concentration and death saves work as usual. 25 at 40 HP is 15 damage.
+// A sum that starts with - or + is damage or healing: "-10" is 10 damage, "-4-3" 7 damage (kept as "4+3" in the
+// Damage cell, one hit per part), "+5+3" 8 healing, "-7+5" 2 damage ("7-5").
+// Returns { f: "dmg" | "heal", v, set? }, { err } (can't be done), {} (no change), or null (not understood).
+function hpChange(v, r) {
+  const s = String(v).replace(/\s/g, "").replace(/[−–]/g, "-"), n = num(s);
+  if (!s || !Number.isFinite(n)) return null;
+  if (!/^[-+]/.test(s)) {   // set the HP
+    if (n < 0) return null;
+    const cur = r ? calc(r).chp : null;
+    if (cur === null) return { err: "Type the <b>Max</b> HP first. Then <b>Current</b> can be set." };
+    const d = Math.round(n) - cur;
+    return !d ? {} : d < 0 ? { f: "dmg", v: String(-d), set: true } : { f: "heal", v: String(d), set: true };
+  }
+  if (!n) return {};
   const parts = s.replace(/([-+])/g, " $1").trim().split(" ");   // "-4-3" -> ["-4", "-3"]
   const flip = n < 0 ? p => (p[0] === "-" ? "+" : "-") + p.slice(1) : p => p;
   return { f: n < 0 ? "dmg" : "heal", v: parts.map(flip).join("").replace(/^\+/, "") };
+}
+// a change typed in Current: into the next empty Damage or Heal cell. Setting the HP leaves the Temp HP as they are:
+// the hit goes past them (Temp HP 0 just for this hit, then back to what they were).
+function applyHp(r, h) {
+  if (h.f === "heal") { setHeal(r, filled(r.heal), h.v); return; }
+  const at = filled(r.dmg), temp = calc(r).temp;
+  if (h.set && temp > 0) (r.thps ||= []).push({ v: "0", at }, { v: String(temp), at: at + 1 });
+  r.dmg[at] = h.v;
 }
 // after a damage or heal value: the concentration save; death saves (allies)
 function afterHp(r, f, v, before) {
@@ -1035,7 +1113,7 @@ function tick(r, b) {
   }
   save();
   const td = b.closest("td"), sel = b.dataset.k === "ds" ? `[data-t="${b.dataset.t}"][data-i="${i}"]` : `[data-u="${CSS.escape(b.dataset.u)}"][data-i="${i}"]`;
-  td.innerHTML = b.dataset.k === "ds" ? dsHtml(r) : usesHtml(r);   // redraw just this cell, so the keyboard stays on the box
+  td.innerHTML = b.dataset.k === "ds" ? dsHtml(r) : usesHtml(r, td.classList.contains("spells"));   // redraw just this cell, so the keyboard stays on the box
   const again = td.querySelector(sel); if (again) again.focus();
 }
 
@@ -1201,7 +1279,7 @@ async function showImport(e, fromBrowser) {
   showPop(`<h4>${esc(e.session || "Encounter")}</h4><div class="pick">
     ${battles.length > 1 ? `<label class="all"><input type="checkbox" id="pickAll" checked>All battles (${battles.length})</label>` : ""}
     ${battles.map((b, i) => `<label><input type="checkbox" class="pickB" data-i="${i}" checked>${esc(b.title)}<span class="muted">${n(b)} enemies</span></label>`).join("")}</div>
-    <p class="muted">Players: ${esc((e.players || []).join(", ") || "none")}${(e.companions || []).length ? " · Companions: " + esc(e.companions.join(", ")) : ""}</p>
+    <p class="muted"><b>Players:</b> ${esc((e.players || []).join(", ") || "none")}${(e.companions || []).length ? "<br><b>Companions:</b> " + esc(e.companions.join(", ")) : ""}</p>
     <div class="acts">${fromBrowser ? `<button data-a="file" title="Open an encounter .json file instead">Open file…</button>` : ""}
       <button data-a="replace" title="Delete the sheets you have now and make one sheet per ticked battle">Replace all sheets</button>
       <button data-a="add" class="primary" title="Keep the sheets you have and add one per ticked battle">Add as new sheets</button></div>`, $("importBtn"));
@@ -1410,6 +1488,14 @@ if (TOUCH) {
     ["resetBtn", "↺ Reset"], ["undoBtn", "↶ Undo"], ["sbBtn", "📖 Statblock"], ["easyBtn", "Compact"]]) $(id).lastChild.textContent = t;
 }
 applyView(); themeLabel(); render();
+// the Spells column fits the room left on the screen: draw the sheet again when that room changes (window size,
+// Statblock panel shown, hidden or dragged wider), a moment after it has settled
+{ let lastW = 0, t = 0;
+  new ResizeObserver(() => {
+    const w = $("wrap").clientWidth; if (!w || w === lastW) return;
+    const first = !lastW; lastW = w; if (first) return;
+    clearTimeout(t); t = setTimeout(() => { if (COLS.some(c => c.k === "spells")) render(focusedCell()); }, 150);
+  }).observe($("wrap")); }
 loadMonsters().then(m => { if (m) render(focusedCell()); });
 takeIncoming();   // the Uses column and the statblocks need the library
 </script>
