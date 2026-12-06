@@ -137,35 +137,115 @@ mark { background: #f5d76e; color: #000; border-radius: 2px; }
 #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px 16px; margin-top: 14px; color: var(--muted); }
 #drop.over { border-color: var(--accent); background: var(--accent-soft); }
 
-/* --- encounter panel --- */
+/* --- encounter panel ---
+   Laid out for easy reading (British Dyslexia Association style guide, W3C "Making content usable for people with
+   cognitive and learning disabilities"): the panel is cut into a few groups with a bold heading each (Party, Battles,
+   Adventuring day, Encounter file), labels sit above their boxes and stay visible, no capitals for emphasis and no
+   italics, short plain sentences, the result (difficulty) is big and coloured with its name written out, and the party,
+   which seldom changes, folds away behind a one-line summary. Buttons follow the Windows app guidelines like the
+   Combat Tracker: short sentence-case labels, related commands grouped, the main one (Run battle) stands out. */
 main.enc-open { grid-template-columns: minmax(260px, 340px) 1fr 340px; }
-#enc { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 10px 12px; gap: 8px; }
+#enc { border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 12px 14px 20px; gap: 14px; line-height: 1.5; }
 #enc[hidden] { display: none; }
-#enc h2 { font-size: 15px; margin: 0; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
-#enc label { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
-#enc input, #enc textarea { width: 100%; min-width: 0; }
-#enc textarea { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; resize: vertical; min-height: 36px; }
+body.easy #enc { font-family: Verdana, Tahoma, Arial, sans-serif; letter-spacing: .02em; word-spacing: .08em; }
+#enc h2 { font-size: 21px; line-height: 1.2; margin: 0; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+#enc .gh { font-size: 18px; line-height: 1.25; font-weight: 700; margin: 0; color: var(--ink); }
+#enc .grp { border-top: 2px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+#enc .fld { display: flex; flex-direction: column; gap: 3px; font-weight: 700; font-size: 14px; }
+#enc .fld .sub { font-weight: 400; color: var(--muted); }
+#enc input, #enc textarea { width: 100%; min-width: 0; font-weight: 400; }
+#enc textarea { font: inherit; font-weight: 400; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; resize: vertical; min-height: 56px; }
+#enc input::placeholder, #enc textarea::placeholder { color: var(--muted); opacity: .8; }
+/* folding groups (Party, How to use): the summary line is the heading, with what is inside written after it */
+/* the whole row is the switch: a chevron in a box on the left (points right when folded, down when open) and the
+   word Show or Hide on the right, so the state is written out and not only drawn */
+#enc details.grp > summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-areas: "ico gh act" "ico sum act"; column-gap: 10px; align-items: center; margin: -4px -6px; padding: 4px 6px; border-radius: 6px; }
+#enc details.grp > summary::-webkit-details-marker { display: none; }
+#enc details.grp > summary::before { grid-area: ico; content: ""; width: 30px; height: 30px; box-sizing: border-box;
+  border: 1px solid var(--accent); border-radius: 6px; background: var(--panel) no-repeat center / 18px
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a1c1c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");
+  transition: transform .15s; }
+:root[data-theme="dark"] #enc details.grp > summary::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0806e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E"); }
+#enc details.grp[open] > summary::before { transform: rotate(90deg); }
+#enc details.grp > summary::after { grid-area: act; content: "Show"; font-size: 14px; font-weight: 700; color: var(--accent); }
+#enc details.grp[open] > summary::after { content: "Hide"; }
+#enc details.grp > summary .gh { grid-area: gh; }
+#enc details.grp > summary .sum { grid-area: sum; color: var(--muted); font-size: 14px; }
+#enc details.grp > summary .sum:empty { display: none; }
+#enc details.grp > summary .sum.bad { color: #c00; font-weight: 700; }
+#enc details.grp > summary:hover { background: var(--accent-soft); }
+#enc details.grp > summary:hover::before { background-color: var(--accent-soft); }
+#enc details.grp > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #enc details.grp > summary::before { transition: none; } }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .tabs button { padding: 3px 8px; font-size: 14px; }
 .tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-#encList { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-#encList li { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: center; }
-#encList .nm { font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#encList .sub { grid-column: 1; color: var(--muted); font-size: 14px; }
-#encList .ctl { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 3px; align-items: center; }
+#encTabs button { display: inline-flex; align-items: center; gap: 6px; }
+#encTabs .n { min-width: 1.6em; padding: 0 5px; border-radius: 9px; background: var(--line); color: var(--ink); font-size: 13px; font-weight: 700; text-align: center; }
+#encTabs button.on .n { background: rgba(255,255,255,.25); color: #fff; }
+/* the battle being edited: one box, so it is clear that everything in it belongs to the tab above */
+#encBattle { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 10px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
+#encBattle input, #encBattle textarea { background: var(--panel); }
+#encMonH { font-size: 15px; font-weight: 700; margin: 0; }
+#encMonH .sub { font-weight: 400; color: var(--muted); font-size: 14px; }
+#encList { list-style: none; margin: -4px 0 0; padding: 0; }
+#encList li { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: center; }
+#encList li:first-child { border-top: 1px solid var(--line); }
+#encList li.none { display: block; border: 1px dashed var(--line); border-radius: 6px; padding: 10px; color: var(--muted); }
+#encList .nm { font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }   /* whole names: they wrap, never cut off */
+#encList .nm:hover { color: var(--accent); }
+#encList .sub { grid-column: 1 / -1; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 0 12px; }   /* stats use the whole width, under the name and the buttons */
+#encList .sub span { white-space: nowrap; }
+#encList .ctl { grid-row: 1; grid-column: 2; display: flex; gap: 3px; align-items: center; }
 #encList .ctl button { padding: 2px 7px; }
 #encList .ctl input { width: 46px; text-align: center; padding: 3px 2px; }
 #encList .bad { color: #c00; }
-#encXp { font-size: 14px; }
-#encXp .rate { font-weight: 700; color: var(--accent); }
-#encXp .bad { color: #c00; font-size: 14px; }
-#encXp .sess { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
-#encXp table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 4px; }
-#encXp td { padding: 1px 4px 1px 0; }
-#encXp td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
-#encXp tr.on td { font-weight: 700; }
+/* difficulty: the word, large and coloured (the colour is never the only sign), then the budget as a ladder */
+#enc .diff { --c: var(--muted); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 10px; border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 13%, transparent); border-left: 4px solid var(--c); }
+#enc .diff .dl { font-size: 14px; font-weight: 700; color: var(--muted); }
+#enc .diff .dv { font-size: 20px; line-height: 1.2; font-weight: 700; color: var(--c); }
+#enc .diff .dx { flex-basis: 100%; font-size: 14px; }
+#enc .r1, #enc .d1 { --c: #2e7d32; }
+#enc .r2 { --c: #6d7d1a; }
+#enc .r3 { --c: #a86400; }
+#enc .r4 { --c: #c0520f; }
+#enc .r5, #enc .d2 { --c: #c0391b; }
+#enc .r6, #enc .d3 { --c: #b00020; }
+:root[data-theme="dark"] #enc .r1, :root[data-theme="dark"] #enc .d1 { --c: #7cc47f; }
+:root[data-theme="dark"] #enc .r2 { --c: #b5c46a; }
+:root[data-theme="dark"] #enc .r3 { --c: #e8b04a; }
+:root[data-theme="dark"] #enc .r4 { --c: #f0925a; }
+:root[data-theme="dark"] #enc .r5, :root[data-theme="dark"] #enc .d2 { --c: #f07a62; }
+:root[data-theme="dark"] #enc .r6, :root[data-theme="dark"] #enc .d3 { --c: #ff6b7f; }
+#enc .ladder { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+#enc .ladder li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 10px; font-variant-numeric: tabular-nums; }
+#enc .ladder li.me { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--c) 13%, transparent); border-left: 4px solid var(--c); border-radius: 4px; padding-left: 6px; }
+#enc .ladder li:not(.me) { color: var(--muted); }
+#enc .warn { margin: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid #c00; color: var(--ink); font-size: 14px; }
+#enc .warn b { color: #c00; }
+:root[data-theme="dark"] #enc .warn { border-color: #ff6b7f; }
+:root[data-theme="dark"] #enc .warn b { color: #ff6b7f; }
+#enc p.sub, #enc .note { margin: 0; font-size: 14px; color: var(--muted); }
+/* the adventuring day: a bar that fills up to the daily budget */
+#enc .bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+#enc .bar span { display: block; height: 100%; background: var(--c, var(--muted)); border-radius: 6px; }
+#encDay table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#encDay th { text-align: left; font-weight: 700; color: var(--muted); padding: 2px 6px 2px 0; border-bottom: 1px solid var(--line); }
+#encDay td { padding: 3px 6px 3px 0; border-bottom: 1px solid var(--line); }
+#encDay td:first-child { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#encDay th:nth-child(2), #encDay td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#encDay tr.on td { font-weight: 700; }
+#encDay tr.avg td { border-bottom: 0; border-top: 2px solid var(--line); }
 .enc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.hint { font-size: 14px; color: var(--muted); margin: 0; }
+#enc button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; padding: 7px 14px; }
+#enc button.primary:hover { filter: brightness(1.1); }
+:root[data-theme="dark"] #enc button.primary, :root[data-theme="dark"] #encTabs button.on { color: #1b1917; }
+:root[data-theme="dark"] #encTabs button.on .n { background: rgba(0,0,0,.2); color: #1b1917; }
+#enc .enc-actions button.primary { flex-basis: 100%; }
+#enc ul.help { margin: 0; padding-left: 1.2em; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
 #encBuild { font-size: 14px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); }
 #encBuild.bad { border-color: #c00; }
 #encBuild pre { white-space: pre-wrap; margin: 0 0 6px; font: inherit; }
@@ -369,6 +449,7 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
   #spList li.spi { padding: 10px 12px; }
   .spell .meta button { padding: 4px 10px; }
   #encClose { min-width: 44px; }
+  #enc details.grp > summary { min-height: 48px; }
   /* Run battle: the statblocks use the whole width, no room left at the sides. Up to as many columns as there are
      monsters (at most 4), each at least 260px: three on a tablet held sideways (from about 820px wide), two upright */
   main.fight #detail { padding: 0 4px 40px; }
@@ -428,28 +509,67 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
     <ul id="list"></ul>
   </div>
   <div id="detail"><div class="empty">Select a monster</div></div>
-  <aside id="enc" hidden>
-    <h2>Encounter <button id="encClose" title="Hide panel">✕</button></h2>
-    <label>Session <input id="encSession" placeholder="e.g. Session 12"></label>
-    <label>Players <input id="encPlayers" title="Comma separated; names must exist in column C of CombatTracker.xlsx"></label>
-    <label>Companions <input id="encComp" placeholder="e.g. Sidekick, Hireling"></label>
-    <label>Level <input id="encLevel" type="number" min="1" max="20"></label>
-    <div class="tabs" id="encTabs"></div>
-    <label>Battle name <input id="encTitle"></label>
-    <textarea id="encNotes" placeholder="Tactics / terrain (shown above the statblocks in Run battle)"></textarea>
-    <ul id="encList"></ul>
-    <div id="encXp"></div>
-    <div class="enc-actions">
-      <button id="encShow" title="Show every statblock of this battle in the main view">▶ Run battle</button>
-      <button id="encBuildBtn" hidden title="Make the combat tracker as an Excel file in a folder you choose">📊 Excel tracker…</button>
-      <button id="encExport" title="Save the encounter as a .json file (to open again later, or in the Combat Tracker)">Export JSON…</button>
-      <button id="encImport" title="Open an exported encounter .json">Open…</button>
-      <button id="encClearB" title="Remove all monsters from this battle">Clear battle</button>
-      <button id="encNew" title="Start over">New</button>
-    </div>
-    <input type="file" id="encFile" accept=".json,application/json" hidden>
-    <div id="encBuild" hidden></div>
-    <p class="hint" id="encHint">Click <b>+</b> in the list or <b>+ Add</b> on a statblock (Shift+click adds 5). Open the exported file in the Combat Tracker with <b>Import encounter</b>. <b>▶ Run battle</b> shows all statblocks of the battle at once for use at the table.</p>
+  <aside id="enc" hidden aria-label="Encounter">
+    <h2>Encounter <button id="encClose" title="Hide the Encounter panel" aria-label="Hide the Encounter panel">✕</button></h2>
+    <label class="fld">Session name <span class="sub">Also the name of the saved file.</span>
+      <input id="encSession" placeholder="For example: Session 12"></label>
+
+    <details class="grp" id="encParty">
+      <summary><span class="gh">Party</span><span class="sum" id="encPartySum"></span></summary>
+      <label class="fld">Players <span class="sub">Names, with a comma between them.</span>
+        <input id="encPlayers" title="Names with a comma between them. Each player counts in the difficulty. For the Excel tracker the names must be in column C of CombatTracker.xlsx."></label>
+      <label class="fld">Level <span class="sub">The party's level, 1 to 20.</span>
+        <input id="encLevel" type="number" min="1" max="20" inputmode="numeric"></label>
+      <label class="fld">Companions <span class="sub">Not counted in the difficulty.</span>
+        <input id="encComp" placeholder="For example: Sidekick, Hireling"></label>
+    </details>
+
+    <section class="grp" aria-labelledby="encBH">
+      <h3 class="gh" id="encBH">Battles</h3>
+      <div class="tabs" id="encTabs"></div>
+      <div id="encBattle">
+        <label class="fld">Battle name <input id="encTitle"></label>
+        <label class="fld">Notes <span class="sub">Shown above the statblocks in Run battle.</span>
+          <textarea id="encNotes" placeholder="Tactics, terrain, treasure…"></textarea></label>
+        <h4 id="encMonH">Monsters <span class="sub" id="encMonN"></span></h4>
+        <ul id="encList"></ul>
+        <div id="encXp"></div>
+        <div class="enc-actions">
+          <button id="encShow" class="primary" title="Show every statblock of this battle side by side, for use at the table">▶ Run battle</button>
+          <button id="encClearB" title="Take every monster out of this battle">Remove monsters</button>
+          <button id="encDelB" title="Delete this battle and its monsters">🗑 Delete battle</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grp" id="encDay" hidden aria-labelledby="encDH">
+      <h3 class="gh" id="encDH">Adventuring day</h3>
+      <div id="encDayBody"></div>
+    </section>
+
+    <section class="grp" aria-labelledby="encFH">
+      <h3 class="gh" id="encFH">Encounter file</h3>
+      <div class="enc-actions">
+        <button id="encExport" title="Save the encounter as a file, to open again here or in the Combat Tracker (Import encounter)">💾 Save…</button>
+        <button id="encImport" title="Open a saved encounter file. It replaces the encounter you have now.">📂 Open…</button>
+        <button id="encBuildBtn" hidden title="Make the combat tracker as an Excel file in a folder you choose">📊 Excel tracker…</button>
+        <button id="encNew" title="Start a new encounter. The party stays; the battles are cleared.">✚ New</button>
+      </div>
+      <input type="file" id="encFile" accept=".json,application/json" hidden>
+      <div id="encBuild" hidden></div>
+    </section>
+
+    <details class="grp" id="encHelp">
+      <summary><span class="gh">How to use</span></summary>
+      <ul class="help">
+        <li>To add a monster, click <b>+</b> next to it in the list, or <b>＋ Add</b> on its statblock. Shift+click adds 5.</li>
+        <li>Click a monster's name here to see its statblock.</li>
+        <li><b>▶ Run battle</b> shows all statblocks of this battle side by side, for use at the table.</li>
+        <li><b>📋 Tracker</b> in the top bar sends the encounter to the Combat Tracker.</li>
+        <li><b>💾 Save…</b> makes an encounter file. Open it here again, or in the Combat Tracker with <b>Import encounter</b>.</li>
+        <li id="encHelpXl" hidden><b>📊 Excel tracker…</b> makes the combat tracker as an Excel file.</li>
+      </ul>
+    </details>
   </aside>
 </main>
 
@@ -885,7 +1005,7 @@ function renderBattle(keepScroll) {
 }
 // --- Combat Tracker (combat-tracker.html) in its own window
 // It also gets this encounter when it has changed since it was last sent (Shift+click: send it anyway);
-// the tracker then asks which battles to make sheets of. Export JSON… / Open… still work as before.
+// the tracker then asks which battles to make sheets of. Save… / Open… still work as before.
 const SENT_KEY = "monsterBrowser.sentToTracker";
 function openTracker(e) {
   const obj = encExportObj(), text = JSON.stringify(obj, null, 1);
@@ -1431,7 +1551,8 @@ const BUDGET = {1:[50,75,100],2:[100,150,200],3:[150,225,400],4:[250,375,500],5:
 // XP per character for one adventuring day (no long rest). The 2024 DMG has no daily budget,
 // so this is the 2014 DMG "Adventuring Day XP" table.
 const DAY_BUDGET = {1:300,2:600,3:1200,4:1700,5:3500,6:4000,7:5000,8:6000,9:7500,10:9000,11:10500,12:11500,13:13500,14:15000,15:18000,16:20000,17:25000,18:27000,19:30000,20:40000};
-const dayRate = p => p < 75 ? "light day" : p <= 110 ? "full day" : p <= 150 ? "OVER the daily budget" : "FAR OVER the daily budget";
+// [colour 0..3, word] for the share of the daily budget used
+const dayRate = p => p < 75 ? [0, "Light day"] : p <= 110 ? [1, "Full day"] : p <= 150 ? [2, "Over the daily budget"] : [3, "Far over the daily budget"];
 const newBattle = n => ({ title: `${n} Strid`, notes: "", monsters: [] });
 // a new encounter keeps the party (players, companions, level) of the one before it
 const newEnc = prev => ({ session: "Encounter", players: prev && prev.players ? [...prev.players] : ["Fighter", "Rogue", "Cleric", "Wizard"],
@@ -1487,23 +1608,27 @@ function encSet(key, n) {
   if (!n) b.monsters.splice(b.monsters.indexOf(e), 1); else e.count = n;
   encChanged();
 }
-function rateXp(xp, [low, mod, high]) {
-  if (xp < low * 0.9) return "below Low";
-  if (xp <= low * 1.1) return "Low";
-  if (xp < mod * 0.9) return "between Low and Moderate";
-  if (xp <= mod * 1.1) return "Moderate";
-  if (xp < high * 0.9) return "between Moderate and High";
-  if (xp <= high * 1.1) return "High";
-  return "ABOVE High";
+// difficulty of one battle: 0..6 (within 10% of a budget counts as that budget), written out in RATES
+const RATES = ["Below Low", "Low", "Low to Moderate", "Moderate", "Moderate to High", "High", "Above High"];
+function rateIdx(xp, [low, mod, high]) {
+  if (xp < low * 0.9) return 0;
+  if (xp <= low * 1.1) return 1;
+  if (xp < mod * 0.9) return 2;
+  if (xp <= mod * 1.1) return 3;
+  if (xp < high * 0.9) return 4;
+  if (xp <= high * 1.1) return 5;
+  return 6;
 }
+const rateXp = (xp, bud) => RATES[rateIdx(xp, bud)];
 function showEnc(on, remember = true) {   // remember: false when the battle view hides/shows it, so the next start isn't affected
   $("enc").hidden = !on; $("main").classList.toggle("enc-open", on); const be = $("bvEnc"); if (be) be.classList.toggle("on", on);
   $("encBtn").classList.toggle("on", on); $("encBtn").setAttribute("aria-pressed", String(on));
   if (remember) try { localStorage.setItem(ENC_KEY + ".open", on ? "1" : ""); } catch {}
 }
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const fmt = n => Number(n).toLocaleString();
 function renderEnc(full) {
   const b = curB();
-  const total = enc.battles.reduce((a, bt) => a + bt.monsters.reduce((s, m) => s + m.count, 0), 0);
   if (full !== false) {
     $("encSession").value = enc.session || "";
     $("encPlayers").value = (enc.players || []).join(", ");
@@ -1512,44 +1637,67 @@ function renderEnc(full) {
     $("encTitle").value = b.title || "";
     $("encNotes").value = b.notes || "";
   }
+  const players = (enc.players || []).length, lvl = Math.max(1, Math.min(20, parseInt(enc.level) || 5));
+  const comps = (enc.companions || []).length;
+  // Party, folded: one line says what is inside. No players means no budget, so it opens and says so.
+  const ps = $("encPartySum");
+  ps.textContent = players ? `${plural(players, "player")}, level ${lvl}` + (comps ? `, ${plural(comps, "companion")}` : "") : "No players yet";
+  ps.classList.toggle("bad", !players);
+  if (!players) $("encParty").open = true;
+  const cnt = bt => bt.monsters.reduce((s, m) => s + m.count, 0);
   $("encTabs").innerHTML = enc.battles.map((bt, i) =>
-    `<button data-i="${i}" class="${bt === b ? "on" : ""}" title="${esc(bt.title)}">${esc(bt.title.length > 16 ? bt.title.slice(0, 15) + "…" : bt.title)} (${bt.monsters.reduce((s, m) => s + m.count, 0)})</button>`).join("")
-    + `<button id="encAddB" title="Add a battle">+ battle</button>`
-    + (enc.battles.length > 1 ? `<button id="encDelB" title="Delete this battle">🗑</button>` : "");
+    `<button data-i="${i}" class="${bt === b ? "on" : ""}" aria-pressed="${bt === b}" title="${esc(bt.title)}: ${plural(cnt(bt), "monster")}">${esc(bt.title.length > 16 ? bt.title.slice(0, 15) + "…" : bt.title)}<span class="n">${cnt(bt)}</span></button>`).join("")
+    + `<button id="encAddB" title="Add an empty battle">+ New battle</button>`;
+  $("encDelB").hidden = enc.battles.length < 2;
+  $("encClearB").hidden = !b.monsters.length;
   let xp = 0, hp = 0, n = 0;
   $("encList").innerHTML = b.monsters.map(e => {
     const x = byKey(e.id);
-    if (!x) return `<li data-key="${esc(e.id)}"><span class="nm bad">${esc(e.id)}</span><span class="sub bad">not in loaded monsters.json</span>
-      <span class="ctl"><button data-d="-1">−</button><input value="${e.count}"><button data-d="1">+</button><button data-x title="Remove">✕</button></span></li>`;
+    if (!x) return `<li data-key="${esc(e.id)}"><span class="nm bad">${esc(e.id)}</span><span class="sub bad">Not in the loaded monsters.json</span>
+      <span class="ctl"><button data-d="-1" title="One less">−</button><input value="${e.count}" title="How many"><button data-d="1" title="One more">+</button><button data-x title="Remove from this battle">✕</button></span></li>`;
     const m = x.m, t = m.tracker || {};
     xp += (m.xp || 0) * e.count; hp += (t.hp || x.hpNum) * e.count; n += e.count;
-    return `<li data-key="${esc(e.id)}"><span class="nm" title="Show statblock">${esc(m.name)}</span>
-      <span class="sub">CR ${esc(m.cr)} · ${Number(m.xp || 0).toLocaleString()} XP · AC ${esc(t.ac ?? m.ac)} · HP ${esc(t.hp ?? x.hpNum)}</span>
-      <span class="ctl"><button data-d="-1" title="One less">−</button><input value="${e.count}" title="How many"><button data-d="1" title="One more">+</button><button data-x title="Remove">✕</button></span></li>`;
-  }).join("") || `<li><span class="sub">No monsters yet. Click + next to a monster.</span></li>`;
-  const players = (enc.players || []).length, lvl = Math.max(1, Math.min(20, parseInt(enc.level) || 5));
+    return `<li data-key="${esc(e.id)}"><span class="nm" title="Show the statblock">${esc(m.name)}</span>
+      <span class="sub"><span>CR ${esc(m.cr)}</span><span>AC ${esc(t.ac ?? m.ac)}</span><span>HP ${esc(t.hp ?? x.hpNum)}</span><span>${fmt(m.xp || 0)} XP</span></span>
+      <span class="ctl"><button data-d="-1" title="One less">−</button><input value="${e.count}" title="How many"><button data-d="1" title="One more">+</button><button data-x title="Remove from this battle">✕</button></span></li>`;
+  }).join("") || `<li class="none">No monsters yet. Click <b>+</b> next to a monster in the list, or <b>＋ Add</b> on its statblock. Shift+click adds 5.</li>`;
+  $("encMonN").textContent = n ? `${plural(n, "enemy", "enemies")}, ${fmt(hp)} HP in all` : "";
   const bud = BUDGET[lvl].map(v => v * players);
-  const strong = b.monsters.map(e => byKey(e.id)).filter(x => x && x.crNum > lvl).map(x => `${esc(x.m.name)} (CR ${esc(x.m.cr)})`);
-  $("encXp").innerHTML = (n
-    ? `<b>${n}</b> enemies, ${hp} HP · <b>${xp.toLocaleString()} XP</b> → <span class="rate">${rateXp(xp, bud)}</span><br>
-       <span class="hint">${players} × level ${lvl}: Low ${bud[0].toLocaleString()} / Moderate ${bud[1].toLocaleString()} / High ${bud[2].toLocaleString()}</span>`
-      + (strong.length ? `<br><span class="bad">⚠ CR above party level ${lvl}: ${strong.join(", ")}. Can drop a character in one turn.</span>` : "")
-    : "") + sessionSummary(bud);
+  let h = "";
+  if (n && !players) h = `<p class="warn"><b>No players.</b> Add the players under Party to see the difficulty.</p>`;
+  else if (n) {
+    const r = rateIdx(xp, bud);
+    // the budget as a ladder, highest first, with this battle on its own rung between them
+    const rungs = [["High", bud[2]], ["Moderate", bud[1]], ["Low", bud[0]]];
+    const at = rungs.findIndex(([, v]) => xp >= v);
+    rungs.splice(at < 0 ? 3 : at, 0, ["This battle", xp, true]);
+    h = `<div class="diff r${r}"><span class="dl">Difficulty</span><span class="dv">${RATES[r]}</span></div>
+      <ol class="ladder r${r}" aria-label="XP budget for ${plural(players, "player")} at level ${lvl}">${rungs.map(([l, v, me]) =>
+        `<li class="${me ? "me" : ""}"><span>${l}</span><span>${fmt(v)} XP</span></li>`).join("")}</ol>
+      <p class="sub">Budget for ${plural(players, "player")} at level ${lvl}.</p>`;
+    const strong = b.monsters.map(e => byKey(e.id)).filter(x => x && x.crNum > lvl).map(x => `${esc(x.m.name)} (CR ${esc(x.m.cr)})`);
+    if (strong.length) h += `<p class="warn"><b>⚠ Very strong:</b> ${strong.join(", ")}. The CR is above the party's level ${lvl}, so it can drop a character in one turn.</p>`;
+  }
+  $("encXp").innerHTML = h;
+  const day = sessionSummary(bud, players, lvl);
+  $("encDay").hidden = !day; $("encDayBody").innerHTML = day;
 }
-// All battles: total XP against N × the per-battle budget (the 2024 DMG budgets one battle at a time)
-function sessionSummary(bud) {
+// All battles are one adventuring day: total XP against the daily budget, and each battle's difficulty.
+// (The 2024 DMG budgets one battle at a time; the daily budget is the 2014 DMG table.)
+function sessionSummary(bud, players, lvl) {
   const rows = enc.battles.map((bt, i) => ({ i, title: bt.title, xp: bt.monsters.reduce((s, e) => s + (byKey(e.id)?.m.xp || 0) * e.count, 0) }))
     .filter(r => r.xp > 0);
-  if (!rows.length) return "";
-  const tot = rows.reduce((s, r) => s + r.xp, 0), nb = bud.map(v => v * rows.length), n = rows.length;
-  const players = (enc.players || []).length, lvl = Math.max(1, Math.min(20, parseInt(enc.level) || 5));
-  const day = DAY_BUDGET[lvl] * players, pct = day ? tot * 100 / day : 0;
-  const dayLine = `<div class="sess"><b>Day: ${tot.toLocaleString()} / ${day.toLocaleString()} XP = ${Math.round(pct)}%</b> → <span class="rate">${dayRate(pct)}</span><br>
-    <span class="hint">${n} battle${n > 1 ? "s" : ""}, ${n - 1} short rest${n === 2 ? "" : "s"}, no long rest${tot < day ? ` · ${(day - tot).toLocaleString()} XP left` : ""}</span></div>`;
-  if (n < 2) return dayLine;
-  return dayLine + `<div class="sess"><b>All ${rows.length} battles: ${tot.toLocaleString()} XP</b> → average <span class="rate">${rateXp(tot, nb)}</span><br>
-    <span class="hint">${rows.length} × budget: Low ${nb[0].toLocaleString()} / Moderate ${nb[1].toLocaleString()} / High ${nb[2].toLocaleString()} · ${Math.round(tot / rows.length).toLocaleString()} XP per battle</span>
-    <table>${rows.map(r => `<tr class="${r.i === (enc.cur || 0) ? "on" : ""}"><td>${esc(r.title)}</td><td>${r.xp.toLocaleString()}</td><td>${rateXp(r.xp, bud)}</td></tr>`).join("")}</table></div>`;
+  if (!rows.length || !players) return "";
+  const tot = rows.reduce((s, r) => s + r.xp, 0), n = rows.length;
+  const day = DAY_BUDGET[lvl] * players, pct = day ? tot * 100 / day : 0, [d, word] = dayRate(pct);
+  let h = `<div class="diff d${d}"><span class="dv">${word}</span>
+      <span class="dx">${fmt(tot)} of ${fmt(day)} XP, ${Math.round(pct)}%.${tot < day ? ` ${fmt(day - tot)} XP left.` : ""}</span></div>
+    <div class="bar d${d}" role="img" aria-label="${Math.round(pct)}% of the daily budget"><span style="width:${Math.min(100, pct)}%"></span></div>
+    <p class="sub">${n === 1 ? "1 battle, no long rest." : `${n} battles, a short rest between them, no long rest.`}</p>`;
+  if (n > 1) h += `<table><thead><tr><th>Battle</th><th>XP</th><th>Difficulty</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="${r.i === (enc.cur || 0) ? "on" : ""}"><td title="${esc(r.title)}">${esc(r.title)}</td><td>${fmt(r.xp)}</td><td>${rateXp(r.xp, bud)}</td></tr>`).join("")}
+    <tr class="avg"><td>Average</td><td>${fmt(Math.round(tot / n))}</td><td>${rateXp(tot / n, bud)}</td></tr></tbody></table>`;
+  return h;
 }
 function encExportObj() {
   const battles = enc.battles.filter(b => b.monsters.length).map(b => ({
@@ -1583,7 +1731,7 @@ function encImport(text) {
   let d; try { d = JSON.parse(text); } catch (err) { alert("Not valid JSON: " + err.message); return; }
   if (!Array.isArray(d.battles)) { alert("No battles in that file."); return; }
   if (enc.battles.some(b => b.monsters.length) &&
-      !confirm(`Open "${d.session || "Encounter"}"? It replaces the current encounter (export it first if you want to keep it).`)) return;
+      !confirm(`Open "${d.session || "Encounter"}"? It replaces the current encounter (save it first if you want to keep it).`)) return;
   enc = { session: d.session || "Encounter", players: d.players || newEnc().players, companions: d.companions || [], level: d.level || 5,
     battles: d.battles.map((b, i) => ({ title: b.title || newBattle(i + 1).title, notes: b.notes || "",
       monsters: cleanMonsters(b.monsters) })), cur: 0 };
@@ -1594,14 +1742,13 @@ $("trackerBtn").onclick = openTracker;
 $("encClose").onclick = () => showEnc(false);
 $("encSession").oninput = e => { enc.session = e.target.value; encSave(); };
 $("encPlayers").onchange = e => { enc.players = splitNames(e.target.value); encChanged(false); };
-$("encComp").onchange = e => { enc.companions = splitNames(e.target.value); encSave(); };
+$("encComp").onchange = e => { enc.companions = splitNames(e.target.value); encChanged(false); };
 $("encLevel").oninput = e => { enc.level = parseInt(e.target.value) || 5; encChanged(false); };
 $("encTitle").oninput = e => { curB().title = e.target.value; encChanged(false); };
 $("encNotes").oninput = e => { curB().notes = e.target.value; encSave(); };
 $("encTabs").onclick = e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "encAddB") { enc.battles.push(newBattle(enc.battles.length + 1)); enc.cur = enc.battles.length - 1; }
-  else if (t.id === "encDelB") { if (!confirm(`Delete battle "${curB().title}"?`)) return; enc.battles.splice(enc.cur, 1); enc.cur = Math.max(0, enc.cur - 1); }
   else enc.cur = +t.dataset.i;
   encChanged();
 };
@@ -1644,14 +1791,23 @@ $("encBuild").onclick = e => { const b = e.target.closest("button[data-path]"); 
 window.addEventListener("pywebviewready", () => {
   app = window.pywebview.api;
   $("encBuildBtn").hidden = false;
-  $("encExport").title = "Save the encounter as a .json file (to open again later, or in the Combat Tracker)";
-  $("encHint").innerHTML = "Click <b>+</b> in the list or <b>+ Add</b> on a statblock (Shift+click adds 5). <b>▶ Run battle</b> shows all statblocks of the battle at once for use at the table. <b>📊 Excel tracker…</b> makes the combat tracker as an Excel file.";
+  $("encHelpXl").hidden = false;
 });
 $("encImport").onclick = () => $("encFile").click();
 $("encFile").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(encImport); e.target.value = ""; };
-$("encClearB").onclick = () => { if (curB().monsters.length && confirm("Remove all monsters from this battle?")) { curB().monsters = []; encChanged(); } };
-$("encNew").onclick = () => { if (confirm("Start a new encounter? The current one is cleared (export it first if you want to keep it).")) { enc = newEnc(enc); encChanged(); } };
+$("encClearB").onclick = () => { if (curB().monsters.length && confirm(`Remove all monsters from "${curB().title}"?`)) { curB().monsters = []; encChanged(); } };
+$("encDelB").onclick = () => {
+  if (enc.battles.length < 2 || !confirm(`Delete the battle "${curB().title}" and its monsters?`)) return;
+  enc.battles.splice(enc.cur, 1); enc.cur = Math.max(0, enc.cur - 1); encChanged();
+};
+$("encNew").onclick = () => { if (confirm("Start a new encounter? The battles are cleared; the party stays. Save the encounter first if you want to keep it.")) { enc = newEnc(enc); encChanged(); } };
 try { if (localStorage.getItem(ENC_KEY + ".open")) showEnc(true); } catch {}
+// Party and How to use stay open or folded as they were left
+for (const id of ["encParty", "encHelp"]) {
+  const el = $(id), k = ENC_KEY + "." + id;
+  try { if (localStorage.getItem(k)) el.open = true; } catch {}
+  el.ontoggle = () => { try { localStorage.setItem(k, el.open ? "1" : ""); } catch {} };
+}
 
 // --- loading
 function loadText(text, from) {

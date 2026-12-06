@@ -317,7 +317,7 @@ html.noseg #delSheet::before { content: "🗑"; }
   <button id="addEnemy" title="Add an enemy row. Type a monster name and AC, DC, HP and notes fill in."><i class="i">&#xE710;</i>Add enemy</button>
   <button id="addAlly" title="Add a row for a player, companion or friendly NPC"><i class="i">&#xE710;</i>Add ally</button>
   <span class="sep"></span>
-  <button id="importBtn" title="Open an encounter .json file (Export JSON… in the Encounter Builder) and make sheets from its battles. You can also drop the file on this window."><i class="i">&#xE8B5;</i>Import encounter</button>
+  <button id="importBtn" title="Open an encounter .json file (💾 Save… in the Encounter Builder) and make sheets from its battles. You can also drop the file on this window."><i class="i">&#xE8B5;</i>Import encounter</button>
   <input type="file" id="encFile" accept=".json,application/json" hidden>
   <button id="resetBtn" title="Clear rolls, damage, healing, temp HP, conditions, uses and death saves in this sheet. The rows stay."><i class="i">&#xE72C;</i>Reset sheet</button>
   <button id="undoBtn" title="Undo (Ctrl+Z)"><i class="i">&#xE7A7;</i>Undo</button>
@@ -723,7 +723,7 @@ function render(focus) {
     const x = calc(r);
     return `<tr data-id="${r.id}" class="${r.kind}${x.down ? " down" : ""}">
       <th class="gut fz fz0" title="Row ${n + 1}: click here, or right-click the row, for colour, copy, move and delete">${n + 1}</th>${COLS.map(c => cellHtml(r, c, x, rows)).join("")}</tr>`;
-  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. ${TOUCH ? "Tap <b>📂 Import</b>" : "Click <b>Import encounter</b>"} to open an encounter .json file (<b>Export JSON…</b> in the Encounter Builder) and make sheets from its battles, or ${TOUCH ? "<b>+ Enemy</b> / <b>+ Ally</b>" : "<b>Add enemy</b> / <b>Add ally</b>"} to add rows by hand.</td></tr>`;
+  }).join("") || `<tr class="empty"><td colspan="${COLS.length + 1}">Empty sheet. ${TOUCH ? "Tap <b>📂 Import</b>" : "Click <b>Import encounter</b>"} to open an encounter .json file (<b>💾 Save…</b> in the Encounter Builder) and make sheets from its battles, or ${TOUCH ? "<b>+ Enemy</b> / <b>+ Ally</b>" : "<b>Add enemy</b> / <b>Add ally</b>"} to add rows by hand.</td></tr>`;
   $("sheet").innerHTML = colg + head + `<tbody>${body}</tbody>`;
   const wOf = k => (COLS.find(c => c.k === k) || { w: 0 }).w;   // where the frozen Name (and #) start
   $("sheet").style.setProperty("--l2", `calc(${3.4 + wOf("roll")} * var(--u) + .7em)`);
@@ -1171,7 +1171,7 @@ function sheetFromBattle(e, b) {
     ...(b.monsters || []).flatMap(enemyRows),
     ...(e.companions || []).map(partyRow)]);
 }
-// Import encounter: an .encounter.json file (Export JSON… in the Encounter Builder). When this page shares the
+// Import encounter: an .encounter.json file (💾 Save… in the Encounter Builder). When this page shares the
 // Encounter Builder's storage (both pages open in the same Chrome or Edge), its current encounter is offered too.
 function openImport() {
   const e = readEncounter();
@@ -1188,7 +1188,7 @@ document.addEventListener("drop", e => {
 window.openEncounterText = (text, name) => {
   let e; try { e = JSON.parse(text); } catch {}
   if (!e || !Array.isArray(e.battles) || !e.battles.some(b => Array.isArray(b.monsters) && b.monsters.length)) {
-    toast(`<b>${esc(name)}</b> is not an encounter with monsters. Use <b>Export JSON…</b> in the Encounter Builder to make one.`);
+    toast(`<b>${esc(name)}</b> is not an encounter with monsters. Use <b>💾 Save…</b> in the Encounter Builder to make one.`);
     return;
   }
   showImport(e, false);

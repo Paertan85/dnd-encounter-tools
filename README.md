@@ -25,7 +25,7 @@ Both tools also run as a website, with bigger buttons for fingers and a layout f
 
 Open a link in Chrome, then ⋮ → **Add to Home screen**: the tool gets its own icon and opens full screen like an app. After the first visit it also works without internet (`sw.js` keeps an offline copy). When the website changes, the tablet shows the new version the second time you open the tool.
 
-The tablet keeps its own encounters and sheets. To move an encounter between the PC and the tablet, use **Export JSON…** and **Open…** / **Import encounter**. Monsters in your `private` folder are not on the website, only the SRD library.
+The tablet keeps its own encounters and sheets. To move an encounter between the PC and the tablet, use **💾 Save…** and **📂 Open…** / **Import encounter**. Monsters in your `private` folder are not on the website, only the SRD library.
 
 ## Your own monsters and party
 
