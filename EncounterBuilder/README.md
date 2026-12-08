@@ -43,5 +43,6 @@ To add monsters from D&D Beyond: copy the pages into a raw file, convert it with
 
 The code is MIT licensed (see `LICENSE` in the repo root). The monster data in `monsters.json` and the spell data in `spells.json` are not; they are under CC BY 4.0:
 
-This work includes material from the System Reference Document 5.2 (SRD 5.2) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
-SRD data converted from the Open5e project's `srd-2024` dataset.
+This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Changes: the SRD monsters and spells were converted to JSON from the Open5e project's `srd-2024` dataset; tracker values (AC/DC/HP), XP, D&D Beyond links and the easy-read layout were added. The apps show this notice under **License** in the Encounter panel and under each SRD statblock in the Combat Tracker.

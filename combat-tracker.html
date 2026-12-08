@@ -152,6 +152,8 @@ td.spells .ug .ul { font-weight: 400; }   /* spell names in plain type: more of 
 #sb .kinds button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 :root[data-theme="dark"] #sb .kinds button.on { color: #1b1917; }
 #sb .sbe { color: var(--muted); padding: 16px; margin: 0; }
+#sb .srd { margin: 14px 0 0; font-size: .72em; line-height: 1.4; color: var(--muted); letter-spacing: 0; word-spacing: 0; }
+#sb .srd a { color: inherit; overflow-wrap: anywhere; }
 #sb .sbc { margin: 10px; padding: 12px 16px; background: var(--card); border-top: 6px solid var(--rule); box-shadow: 0 1px 6px rgba(0,0,0,.12); }
 #sb h2 { margin: 0; font-size: 1.5em; line-height: 1.2; color: var(--accent); letter-spacing: 0; }
 #sb h2 a { font: 600 14px system-ui, "Segoe UI", sans-serif; color: var(--accent); text-decoration: none; margin-left: 8px; white-space: nowrap; vertical-align: middle; }
@@ -562,6 +564,8 @@ function fmtEasy(t) {
   return h.replace(/\b(Hit or Miss:|Hit:|Failure or Success:|First Failure:|Second Failure:|Failure:|Success:|Trigger:|Response:)/g,
     (m, l, off) => (off ? "<br>" : "") + `<b class="lbl">${l}</b>`);
 }
+// the SRD 5.2 attribution (CC BY 4.0), in the words Wizards of the Coast ask for, under every SRD statblock
+const SRD_NOTE = `<p class="srd">This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">https://www.dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>`;
 function statblockHtml(id) {
   const m = MON[id], tr = m.tracker || {};
   const line = (label, val) => val != null && val !== "" ? `<p class="line"><b>${esc(label)}</b> ${dmgChips(esc(val))}</p>` : "";
@@ -593,6 +597,7 @@ function statblockHtml(id) {
     ${m.dmNote ? `<div class="dmnote"><b>Tactics:</b> ${esc(m.dmNote)}</div>` : ""}
     ${secs}
     <details class="more"><summary>More info (skills, senses, languages…)</summary>${rest.map(([l, v]) => line(l, v)).join("")}${line("Languages", m.languages)}</details>
+    ${m.source === "SRD 5.2" ? SRD_NOTE : ""}
   </article>`;
 }
 // the statblock shown: the kind of the enemy row last clicked; the buttons on top switch between the kinds on this sheet

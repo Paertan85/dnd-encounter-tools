@@ -246,6 +246,10 @@ body.easy #enc { font-family: Verdana, Tahoma, Arial, sans-serif; letter-spacing
 :root[data-theme="dark"] #encTabs button.on .n { background: rgba(0,0,0,.2); color: #1b1917; }
 #enc .enc-actions button.primary { flex-basis: 100%; }
 #enc ul.help { margin: 0; padding-left: 1.2em; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+#enc .lic { font-size: 14px; }
+#enc .lic p { margin: 0 0 8px; }
+#enc .lic p:last-child { margin-bottom: 0; }
+#enc .lic a { color: var(--accent); overflow-wrap: anywhere; }
 #encBuild { font-size: 14px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); }
 #encBuild.bad { border-color: #c00; }
 #encBuild pre { white-space: pre-wrap; margin: 0 0 6px; font: inherit; }
@@ -569,6 +573,16 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
         <li><b>💾 Save…</b> makes an encounter file. Open it here again, or in the Combat Tracker with <b>Import encounter</b>.</li>
         <li id="encHelpXl" hidden><b>📊 Excel tracker…</b> makes the combat tracker as an Excel file.</li>
       </ul>
+    </details>
+
+    <details class="grp" id="encLicense">
+      <summary><span class="gh">License</span></summary>
+      <div class="lic">
+        <p>This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">https://www.dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
+        <p>The SRD monsters and spells were converted to JSON from the Open5e data. Tracker values, XP and D&amp;D Beyond links were added.</p>
+        <p>Monsters and spells from your own private files are not part of the SRD and are not shared by these tools.</p>
+        <p>The code of these tools is under the <a href="https://github.com/paertan85/dnd-encounter-tools/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>.</p>
+      </div>
     </details>
   </aside>
 </main>
@@ -1501,7 +1515,7 @@ function spellCardShow() {
     <div class="props"><b>Casting Time:</b><span>${esc(s.time)}${s.ritual ? " or Ritual" : ""}</span><b>Range:</b><span>${esc(s.range)}</span>
       <b>Components:</b><span>${esc(s.components.replace(/^[VSM](?:\s*,\s*[VSM])*/, m => m.split(/\s*,\s*/).map(c => ({ V: "Verbal", S: "Somatic", M: "Material" })[c]).join(", ")))}</span><b>Duration:</b><span>${esc(s.duration)}</span></div>
     ${advDis(spellFmt(spellUi.text ? highlight(s.text + more, terms) : s.text + more))}
-  </article><p class="spsrc">${s.source ? esc(s.source) + " (D&amp;D Beyond, your own copy)" : "SRD 5.2 by Wizards of the Coast LLC, CC BY 4.0."}</p>`;
+  </article><p class="spsrc">${s.source ? esc(s.source) + " (D&amp;D Beyond, your own copy)" : "From the SRD 5.2 (CC BY 4.0). See License in the Encounter panel."}</p>`;
   $("spCard").scrollTop = 0;
   $("spCard").querySelectorAll(".meta [data-cls]").forEach(b => b.onclick = () => { spellUi.cls = b.dataset.cls; spellUiSave(); spellBar(); spellRender(); });
 }
@@ -1802,8 +1816,8 @@ $("encDelB").onclick = () => {
 };
 $("encNew").onclick = () => { if (confirm("Start a new encounter? The battles are cleared; the party stays. Save the encounter first if you want to keep it.")) { enc = newEnc(enc); encChanged(); } };
 try { if (localStorage.getItem(ENC_KEY + ".open")) showEnc(true); } catch {}
-// Party and How to use stay open or folded as they were left
-for (const id of ["encParty", "encHelp"]) {
+// Party, How to use and License stay open or folded as they were left
+for (const id of ["encParty", "encHelp", "encLicense"]) {
   const el = $(id), k = ENC_KEY + "." + id;
   try { if (localStorage.getItem(k)) el.open = true; } catch {}
   el.ontoggle = () => { try { localStorage.setItem(k, el.open ? "1" : ""); } catch {} };
