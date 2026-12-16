@@ -9,12 +9,12 @@ The monster library that comes with it has the 331 monsters and animals of the S
 
 ## Getting started
 
-You need Windows and Python 3.
+You need Windows 10 or 11.
 
-1. Run `EncounterBuilder\build_exe.bat`. It builds `Encounter Builder.exe` and `Combat Tracker.exe` in this folder; the first build installs its tools into `EncounterBuilder\_buildenv`.
+1. Download the zip from the latest release: https://github.com/Paertan85/dnd-encounter-tools/releases/latest and unpack it. The exe files need the rest of the folder (the pages, `EncounterBuilder\monsters.json`…): keep them together.
 2. Start `Encounter Builder.exe`. Try one of the encounters in `EncounterBuilder\examples\` (**Open…** in the Encounter panel).
 
-Without building: `EncounterBuilder\Encounter Builder.bat` starts the same app with your normal Python. The two `.html` pages also work in a browser on their own; drop `EncounterBuilder\monsters.json` on the Encounter Builder page once.
+From a clone of the repo, with Python 3: `EncounterBuilder\build_exe.bat` builds `Encounter Builder.exe` and `Combat Tracker.exe` in the top folder (the first build installs its tools into `EncounterBuilder\_buildenv`). Without building: `EncounterBuilder\Encounter Builder.bat` starts the same app with your normal Python. The two `.html` pages also work in a browser on their own; drop `EncounterBuilder\monsters.json` on the Encounter Builder page once.
 
 ## On a tablet
 

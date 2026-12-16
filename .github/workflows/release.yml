@@ -1,0 +1,56 @@
+# Builds "Encounter Builder.exe" and "Combat Tracker.exe" on Windows and puts them on a GitHub release.
+# Push a version tag to make a release:   git tag v1.0   then   git push origin v1.0
+# The release has one zip: the tools folder as it is in git (pages, monsters.json, template…) with the two exe files
+# in it, since the exe reads those files from the folder it is in. Only the SRD library: private files are not in git.
+# Run it by hand (Actions → Release → Run workflow) to only build and get the zip as a download, without a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+
+      - name: Install PyInstaller, pywebview and openpyxl
+        run: python -m pip install --disable-pip-version-check pyinstaller pywebview openpyxl
+
+      - name: Build the two exe files
+        run: python -m PyInstaller --noconfirm --clean --log-level WARN --distpath . --workpath EncounterBuilder/_work/pyinstaller EncounterBuilder/EncounterBuilder.spec
+
+      - name: Make the zip
+        shell: pwsh
+        env:
+          REF: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+        run: |
+          $name = "dnd-encounter-tools-$env:REF"
+          git archive --format=zip --prefix="$name/" -o src.zip HEAD
+          Expand-Archive src.zip -DestinationPath out
+          Copy-Item "Encounter Builder.exe", "Combat Tracker.exe" "out/$name/"
+          Compress-Archive -Path "out/$name" -DestinationPath "$name.zip"
+          "ZIP=$name.zip" >> $env:GITHUB_ENV
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$env:TAG" "$env:ZIP" --title "D&D encounter tools $env:TAG" --generate-notes
+
+      - name: Keep the zip (run by hand)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP }}
+          path: ${{ env.ZIP }}
