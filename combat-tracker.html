@@ -348,6 +348,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const TOUCH = matchMedia("(pointer: coarse)").matches;   // a tablet: tapping, no mouse, no hover
 const KEY = "combatTracker.state", PARTY_KEY = "combatTracker.party", VIEW_KEY = "combatTracker.view";
 const ENC_KEY = "monsterBrowser.encounter", MON_CACHE = "monsterBrowser.data";   // the Encounter Builder's keys (old name kept so saved data survives)
+const EXTRA_KEY = "monsterBrowser.extraMonsters";   // the Encounter Builder's own monsters in this browser (✎ edits, statblocks from links)
 const CONDITIONS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible", "Paralyzed",
   "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious", "Dead"];
 // enemy name colours, to match the miniature on the table (same model, different colour)
@@ -475,20 +476,44 @@ function appApi() {
   if (window.pywebview && window.pywebview.api && window.pywebview.api.monsters) return Promise.resolve(window.pywebview.api);
   return new Promise(res => { addEventListener("pywebviewready", () => res(window.pywebview.api), { once: true }); setTimeout(() => res(null), 5000); });
 }
-async function loadMonsters() {
+// one load at a time; monReset() makes the next call read the library again (after the extra monsters changed)
+let monP = null;
+const loadMonsters = () => monP ||= loadMonstersNow().then(m => { if (!m) monP = null; return m; });
+function monReset() { MON = null; monP = null; sbKey = ""; }   // sbKey: the statblock panel draws again too
+// read the library again (an import: in the desktop app the Encounter Builder may have saved monsters since); keeps the old one if that fails
+async function monFresh() { const old = MON; monReset(); if (!await loadMonsters() && old) MON = old; return MON; }
+let LIB = new Set();   // the ids of the library itself (SRD and private files), without the Encounter Builder's own monsters
+// a statblock from the browser storage or a link: only the fields the page reads, each of the right kind
+const isStr = v => v == null || typeof v === "string" || typeof v === "number";
+const isPairs = a => Array.isArray(a) && a.every(p => Array.isArray(p) && p.every(isStr));
+const goodMonster = m => !!m && typeof m === "object" && !Array.isArray(m) && typeof m.name === "string" && !!m.name.trim()
+  && Array.isArray(m.sections) && m.sections.every(x => x && typeof x === "object" && isStr(x.h) && isPairs(x.items || []))
+  && (m.details == null || isPairs(m.details)) && (m.habitat == null || (Array.isArray(m.habitat) && m.habitat.every(h => typeof h === "string")))
+  && ["type", "cr", "xp", "ac", "hp", "speed", "init", "abilities", "alignment", "languages", "source", "dmNote", "trackerName"].every(k => isStr(m[k]))
+  && (m.tracker == null || (typeof m.tracker === "object" && !Array.isArray(m.tracker) && Object.values(m.tracker).every(isStr)))
+  && (m.ddb == null || /^https:\/\//.test(m.ddb));
+function monIndex() {   // names for typing a monster into a row
+  byName = new Map();
+  for (const [k, m] of Object.entries(MON)) for (const n of [m.trackerName, m.name]) if (n && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), k);
+  $("mlist").innerHTML = [...new Set(Object.values(MON).map(m => m.trackerName || m.name))].sort((a, b) => a.localeCompare(b))
+    .map(n => `<option value="${esc(n)}">`).join("");
+}
+async function loadMonstersNow() {
   if (MON) return MON;
   let data = null;
   const api = await appApi();   // in the desktop app Python hands over the library (it may live outside this folder)
   if (api) try { const r = await api.monsters(); if (r && r.ok) data = JSON.parse(r.text); } catch {}
   if (!data) try { const r = await fetch("EncounterBuilder/monsters.json", { cache: "no-cache" }); if (r.ok) data = await r.json(); } catch {}
   if (!data) try { data = JSON.parse(localStorage.getItem(MON_CACHE)); } catch {}   // the Encounter Builder's copy
-  if (!data) return null;
+  if (!data || typeof data !== "object") return null;
+  LIB = new Set(Object.keys(data));
+  // and the monsters the Encounter Builder keeps in this browser: your edits and statblocks that came with a link
+  let extra = null; try { extra = JSON.parse(localStorage.getItem(EXTRA_KEY)); } catch {}
+  if (extra && typeof extra === "object") data = { ...data, ...Object.fromEntries(Object.entries(extra).filter(([, m]) => goodMonster(m))) };
   MON = {};
+  usesCache.clear();
   for (const [k, v] of Object.entries(data)) if (v && typeof v === "object" && v.name) MON[k] = v;
-  byName = new Map();
-  for (const [k, m] of Object.entries(MON)) for (const n of [m.trackerName, m.name]) if (n && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), k);
-  $("mlist").innerHTML = [...new Set(Object.values(MON).map(m => m.trackerName || m.name))].sort((a, b) => a.localeCompare(b))
-    .map(n => `<option value="${esc(n)}">`).join("");
+  monIndex();
   return MON;
 }
 // "Goblin Warrior 3" -> goblin-warrior
@@ -512,20 +537,27 @@ function enemyRows(e) {
 // and spells: "2/Day Each: Fireball, Invisibility" in a spell list (one row of boxes per spell), "1/Day: Spirit Guardians",
 // and X/Day abilities that cast a spell ("Misty Step (3/Day): The mage casts Misty Step"). Spells get spell: true and
 // their own Spells column; the rest stay under Uses.
+// In its lair (2024 rules) a monster gets more uses: "Legendary Resistance (3/Day, or 4/Day in Lair)", "Legendary Action
+// Uses: 3 (4 in Lair)"; a Ravenloft darklord in its domain ("4/Day in Domain"). Those uses keep the lair number (lair); a row switched to In its lair (row menu) counts with it.
 const usesCache = new Map();
 function usesOf(r) {
+  const all = usesAll(r);
+  return r.lair ? all.map(u => u.lair ? { ...u, max: u.lair, tip: u.tip + " (in its lair)" } : u) : all;
+}
+const hasLair = r => usesAll(r).some(u => u.lair);
+function usesAll(r) {
   const m = r.mid && MON && MON[r.mid]; if (!m) return [];
   if (usesCache.has(r.mid)) return usesCache.get(r.mid);
   const out = [], add = u => { if (u.max > 0 && !out.some(o => o.key === u.key)) out.push(u); };
   for (const s of m.sections || []) for (const [n, t] of s.items || []) {
     const name = String(n || ""), text = String(t || ""), base = name.replace(/\s*\(.*$/, "").trim();
     let x;
-    if (/^Legendary Action Uses$/i.test(name) && (x = text.match(/^\s*(\d+)/)))   // 2024: "3 (4 in Lair). Immediately after…"
-      add({ key: "Legendary actions", label: "Leg. act.", max: +x[1], tip: `Legendary actions: ${text}` });
+    if (/^Legendary Action Uses$/i.test(name) && (x = text.match(/^\s*(\d+)(?:\s*\((\d+) in (Lair|Domain)\))?/i)))   // 2024: "3 (4 in Lair). Immediately after…"
+      add({ key: "Legendary actions", label: "Leg. act.", max: +x[1], lair: x[2] ? +x[2] : 0, lairIn: x[3], tip: `Legendary actions: ${text}` });
     else if ((x = text.match(/can take (\d+) legendary actions/i)))                 // 2014 wording
       add({ key: "Legendary actions", label: "Leg. act.", max: +x[1], tip: `Legendary actions: ${text}` });
-    else if ((x = name.match(/\((\d+)\/Day/i)))
-      add({ key: base, label: /^Legendary Resistance$/i.test(base) ? "Leg. res." : base, max: +x[1], tip: `${name}: ${text}`,
+    else if ((x = name.match(/\((\d+)\/Day(?:,? or (\d+)\/Day in (Lair|Domain))?/i)))
+      add({ key: base, label: /^Legendary Resistance$/i.test(base) ? "Leg. res." : base, max: +x[1], lair: x[2] ? +x[2] : 0, lairIn: x[3], tip: `${name}: ${text}`,
         spell: /\bcasts?\b/i.test(text) });
     else if ((x = name.match(/\(Recharge (\d)(?:\s*[–-]\s*(\d))?\)/i)))
       add({ key: base, label: base, max: 1, rech: x[1] === "6" ? "6" : `${x[1]}–6`, tip: `${name}: after using it, roll a d6 at the start of each of its turns; on ${x[1] === "6" ? "a 6" : x[1] + "–6"} it can use it again.` });
@@ -545,7 +577,7 @@ function usesOf(r) {
   usesCache.set(r.mid, out);
   return out;
 }
-const spellsOf = r => usesOf(r).filter(u => u.spell);
+const spellsOf = r => usesOf(r).filter(u => u.spell);   // (spells have no lair number)
 
 // ---------- the statblock panel (same look as Easy Read in the Encounter Builder) ----------
 const SEC = [[/legendary/i, "legend", "★"], [/bonus/i, "bonus", "⚡"], [/reaction/i, "react", "↺"], [/action/i, "action", "⚔"], [/trait/i, "trait", "◆"]];
@@ -1076,6 +1108,7 @@ function openRowMenu(r, anchor) {
     <button data-a="up"${i ? "" : " disabled"}><i class="i">&#xE74A;</i>Move up</button>
     <button data-a="down"${i < s.rows.length - 1 ? "" : " disabled"}><i class="i">&#xE74B;</i>Move down</button>
     <button data-a="kind"><i class="i">&#xE8AB;</i>${r.kind === "party" ? "Make enemy" : "Make ally"}</button>
+    ${enemy && hasLair(r) ? `<button data-a="lair" aria-pressed="${!!r.lair}" title="${esc(lairTip(r))}"><i class="i">&#xE80F;</i>${r.lair ? "Out of its " + lairWord(r) : "In its " + lairWord(r)}</button>` : ""}
     <hr><button data-a="del" class="danger"><i class="i">&#xE74D;</i>Delete row</button></div>`, anchor);
   popFor = { anchor, menu: (a, b) => {
     const rows = s.rows, j = rows.indexOf(r); if (j < 0) return closePop();
@@ -1093,10 +1126,17 @@ function openRowMenu(r, anchor) {
     else if (a === "up" && j > 0) [rows[j - 1], rows[j]] = [rows[j], rows[j - 1]];
     else if (a === "down" && j < rows.length - 1) [rows[j + 1], rows[j]] = [rows[j], rows[j + 1]];
     else if (a === "kind") r.kind = r.kind === "party" ? "enemy" : "party";
+    else if (a === "lair") {
+      r.lair = !r.lair || undefined;
+      toast(`<b>${esc(r.name || "This one")}</b> is ${r.lair ? "in" : "out of"} its ${lairWord(r)}: ${esc(lairTip(r, true))}`, true);
+    }
     else if (a === "del") { rows.splice(j, 1); toast(`Deleted ${esc(r.name || "row")}`, true); }
     save(); closePop(); render();
   } };
 }
+// "Leg. res. 4, Leg. act. 4": the uses the lair changes, with the numbers now (now) or in the lair
+const lairWord = r => /domain/i.test((usesAll(r).find(u => u.lair) || {}).lairIn || "") ? "domain" : "lair";
+const lairTip = (r, now) => (now ? "" : `In its ${lairWord(r)} it has `) + usesAll(r).filter(u => u.lair).map(u => `${u.label} ${now && !r.lair ? u.max : u.lair}`).join(", ");
 // "Goblin 2" -> "Goblin 3" (the next free number); "Goblin" -> "Goblin 2"
 function copyRow(r, rows) {
   const base = r.name.replace(/\s+\d{1,2}$/, "").trim();
@@ -1276,9 +1316,10 @@ window.openEncounterText = (text, name) => {
   }
   showImport(e, false);
 };
-async function showImport(e, fromBrowser) {
+// linkMd: statblocks that came with a link; kept only when sheets are made (not when the box is closed)
+async function showImport(e, fromBrowser, linkMd) {
   const battles = e.battles.filter(b => Array.isArray(b.monsters) && b.monsters.length);
-  if (!await loadMonsters()) { toast("Could not read EncounterBuilder/monsters.json. Keep this page in the tools folder, next to the EncounterBuilder folder."); return; }
+  if (!await monFresh()) { toast("Could not read EncounterBuilder/monsters.json. Keep this page in the tools folder, next to the EncounterBuilder folder."); return; }
   const n = b => b.monsters.reduce((t, m) => t + (parseInt(m.count) || 0), 0);
   // all battles ticked to start with: one click takes them all, or untick the ones not wanted
   showPop(`<h4>${esc(e.session || "Encounter")}</h4><div class="pick">
@@ -1303,6 +1344,7 @@ async function showImport(e, fromBrowser) {
     const picked = boxes.filter(c => c.checked).map(c => battles[+c.dataset.i]);
     if (!picked.length) return;
     snap();
+    if (linkMd) keepLinkMonsters(linkMd);
     const made = picked.map(bt => sheetFromBattle(e, bt));
     if (a === "replace" || (state.sheets.length === 1 && !state.sheets[0].rows.length)) {   // an empty starting sheet goes too
       state.sheets = made; state.cur = 0;
@@ -1320,8 +1362,41 @@ function takeIncoming() {
   let t = null; try { t = localStorage.getItem(IN_KEY); localStorage.removeItem(IN_KEY); } catch {}
   if (t) openEncounterText(t, "The encounter from the Encounter Builder");
 }
+// a link from 📱 QR code… in the Encounter Builder (#enc=…): the encounter is in the link itself (deflated, base64url),
+// sometimes with statblocks the website doesn't have; those are kept with the Encounter Builder's own monsters
+// Also when a link is opened in this tab while it is open: only the # part changes then, the page doesn't reload.
+const linkOf = h => (h.match(/^#enc=([A-Za-z0-9_-]+)/) || [])[1] || "";
+let LINK = linkOf(location.hash);
+addEventListener("hashchange", () => { const l = linkOf(location.hash); if (l) { LINK = l; takeLink(); } });
+async function takeLink() {
+  if (!LINK) return;
+  const link = LINK; LINK = "";
+  history.replaceState(null, "", location.pathname + location.search);
+  let e = null;
+  try {
+    let bytes = Uint8Array.from(atob(link.slice(1).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    if (link[0] === "1") bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+    e = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {}
+  if (!e || !Array.isArray(e.battles)) { toast("This link is damaged: the encounter in it could not be read."); return; }
+  const md = e.monsterData && typeof e.monsterData === "object" && !Array.isArray(e.monsterData) ? e.monsterData : null;
+  delete e.monsterData;
+  if (!e.battles.some(b => Array.isArray(b.monsters) && b.monsters.length)) { toast("The encounter in this link has no monsters."); return; }
+  showImport(e, false, md);
+}
+// The statblocks from a link that this browser keeps: not over the library (SRD) and not over a monster of yours made
+// here; one that came with an earlier link is brought up to date. Same rule as in the Encounter Builder.
+function keepLinkMonsters(data) {
+  let mine = {}; try { mine = JSON.parse(localStorage.getItem(EXTRA_KEY)) || {}; } catch {}
+  const add = Object.fromEntries(Object.entries(data).filter(([k, m]) => k && !k.startsWith("_") && goodMonster(m)
+    && !LIB.has(k) && (!mine[k] || mine[k].fromLink)).map(([k, m]) => [k, { ...m, fromLink: true }]));
+  if (!Object.keys(add).length) return;
+  try { localStorage.setItem(EXTRA_KEY, JSON.stringify({ ...mine, ...add })); } catch {}
+  Object.assign(MON, add); usesCache.clear(); monIndex();
+}
 addEventListener("storage", e => {
   if (e.key === IN_KEY && e.newValue) takeIncoming();
+  if (e.key === EXTRA_KEY && MON) { monReset(); loadMonsters().then(() => render(focusedCell())); }   // a monster edited in the Encounter Builder
   if (e.key === ENC_KEY) $("importBtn").classList.add("has");        // the encounter changed in the Encounter Builder
   if (e.key === KEY && e.newValue) { state = load(); render(focusedCell()); }   // another tracker window
 });
@@ -1503,6 +1578,7 @@ applyView(); themeLabel(); render();
   }).observe($("wrap")); }
 loadMonsters().then(m => { if (m) render(focusedCell()); });
 takeIncoming();   // the Uses column and the statblocks need the library
+takeLink();
 </script>
 </body>
 </html>

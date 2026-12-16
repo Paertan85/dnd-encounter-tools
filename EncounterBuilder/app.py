@@ -116,7 +116,8 @@ def make_window():
             kw.update(x=st['x'], y=st['y'])
         _geo.update(st)
         _geo['state'] = _geo['shown'] = 'max' if st.get('maximized') else 'normal'
-        _window = webview.create_window(APP_NAME, url, maximized=bool(st.get('maximized')), text_select=True, **kw)
+        # js_api: the tracker gets the library from Python too (private files and my-monsters.json included)
+        _window = webview.create_window(APP_NAME, url, js_api=Api(), maximized=bool(st.get('maximized')), text_select=True, **kw)
         _window.events.moved += _moved
         _window.events.resized += _resized
         _window.events.closed += _tracker_closed
@@ -206,6 +207,20 @@ def start_tracker(path=''):
     subprocess.Popen(cmd, cwd=ROOT, env=env, close_fds=True)
 
 
+MY_MONSTERS = 'my-monsters.json'
+
+
+def my_monsters_path():
+    """Where ✎ Edit saves your own monsters: my-monsters.json in a private folder. An existing one is kept where it is;
+    a new one goes in the Statblocks Files folder if there is one (it survives deleting the clone), else in private."""
+    for d in encounter.PRIVATE_DIRS:
+        p = os.path.join(d, MY_MONSTERS)
+        if os.path.exists(p):
+            return p
+    outside = encounter.PRIVATE_DIRS[-1]
+    return os.path.join(outside if os.path.isdir(outside) else encounter.PRIVATE_DIRS[0], MY_MONSTERS)
+
+
 def pick_folder(start):
     r = _window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or '')
     return (r[0] if isinstance(r, (list, tuple)) else r) if r else None
@@ -247,6 +262,38 @@ class Api:
             return {'ok': True, 'text': json.dumps(data, ensure_ascii=False), 'files': extra}
         except Exception as e:  # noqa: BLE001 - the page falls back to fetching spells.json
             return {'ok': False, 'error': str(e)}
+
+    def save_my_monster(self, mid, entry):
+        """✎ Edit in the Encounter Builder: save one of your own monsters in my-monsters.json (entry None: delete it).
+        The file is a normal private monster file, so the tools read it with the rest of the library."""
+        mid = str(mid or '').strip()
+        if not mid or mid.startswith('_') or len(mid) > 120:
+            return {'ok': False, 'error': 'Not a valid monster id.'}
+        if entry is not None:
+            if not (isinstance(entry, dict) and entry.get('name') and isinstance(entry.get('sections'), list)):
+                return {'ok': False, 'error': 'That is not a monster.'}
+            if len(json.dumps(entry)) > 500_000:
+                return {'ok': False, 'error': 'That monster is too big to save.'}
+        path = my_monsters_path()
+        try:
+            data = {}
+            if os.path.exists(path):
+                with open(path, encoding='utf-8') as f:
+                    data = json.load(f)
+                if not isinstance(data, dict):
+                    return {'ok': False, 'error': f'{path} is not a monster file. Move it away, then save again.'}
+            if entry is None:
+                data.pop(mid, None)
+            else:
+                data[mid] = entry
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, path)   # all or nothing: a crash never leaves half a file
+        except (OSError, ValueError) as e:
+            return {'ok': False, 'error': f'Could not save {path}: {e}'}
+        return {'ok': True, 'path': path}
 
     def build(self, enc):
         """Build '<session> - CombatTracker.xlsx' in a folder the user picks."""
