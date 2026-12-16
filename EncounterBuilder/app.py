@@ -32,7 +32,7 @@ import encounter  # noqa: E402
 
 def load_settings():
     try:
-        with open(SETTINGS, encoding='utf-8') as f:
+        with open(SETTINGS, encoding='utf-8-sig') as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
@@ -245,13 +245,13 @@ class Api:
         """The spell list as text: the SRD spells.json plus the spell files in the private folders (any .json with
         a "spells" list, e.g. spells-ddb.json from import_spells.py --ddb). For the same id a private spell wins."""
         try:
-            with open(os.path.join(HERE, 'spells.json'), encoding='utf-8') as f:
+            with open(os.path.join(HERE, 'spells.json'), encoding='utf-8-sig') as f:
                 data = json.load(f)
             by_id = {s['id']: s for s in data['spells']}
             extra = 0
             for path in encounter.monster_files()[1:]:
                 try:
-                    with open(path, encoding='utf-8') as f:
+                    with open(path, encoding='utf-8-sig') as f:
                         d = json.load(f)
                 except (OSError, ValueError):
                     continue
@@ -278,7 +278,7 @@ class Api:
         try:
             data = {}
             if os.path.exists(path):
-                with open(path, encoding='utf-8') as f:
+                with open(path, encoding='utf-8-sig') as f:
                     data = json.load(f)
                 if not isinstance(data, dict):
                     return {'ok': False, 'error': f'{path} is not a monster file. Move it away, then save again.'}
@@ -408,6 +408,8 @@ def build_dropped(enc_path, show=True):
     except SystemExit as e:
         if e.code not in (None, 0):
             buf.write(('\n' if buf.getvalue() else '') + str(e.code))
+    except Exception as e:  # a broken file: say so in the message box
+        buf.write(('\n' if buf.getvalue() else '') + f'Unexpected error: {e!r}')
     report = buf.getvalue().strip()
     print(report)
     if show:
@@ -425,17 +427,23 @@ def main():
         message('Missing:\n' + '\n'.join(missing) + '\n\nPut "%s" in the tools folder, next to '
                 '%s and the EncounterBuilder folder.' % (os.path.basename(sys.executable), PAGE))
         return
-    if not port_free(PORT):
-        if not hand_off(path):   # already open: that one comes to the front
-            message('%s is already open (or another program uses port %d).' % (APP_NAME, PORT))
-        return
+    # The control port is the lock: only one copy gets it, even when two start at once (a double-click on the
+    # slow one-file exe). A second start hands its file to the open one, which comes to the front, and stops.
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
     try:
         srv.bind(('127.0.0.1', CTRL_PORT))
         srv.listen(4)
     except OSError:
         srv.close()
-        srv = None   # a second start then shows the "already open" message instead
+        if not hand_off(path):
+            message('%s is already open (or another program uses port %d).' % (APP_NAME, CTRL_PORT))
+        return
+    if not port_free(PORT):
+        srv.close()
+        message('Another program uses port %d, so %s can\'t start. Close it and try again.' % (PORT, APP_NAME))
+        return
     make_window()
     if path:
         open_in_tracker(path)   # waits for the page

@@ -16,8 +16,8 @@ for _n in ('tpl', 'mon', 'enc', 'out'): _ap.add_argument(_n)
 _ap.add_argument('--library'); _ap.add_argument('--spare', type=int, default=12)
 _A = _ap.parse_args()
 tpl_path, mon_path, enc_path, out = _A.tpl, _A.mon, _A.enc, _A.out
-MON = json.load(open(mon_path, encoding='utf-8'))
-LIB = {k: v for k, v in json.load(open(_A.library or mon_path, encoding='utf-8')).items() if isinstance(v, dict) and v.get('tracker')}
+MON = json.load(open(mon_path, encoding='utf-8-sig'))
+LIB = {k: v for k, v in json.load(open(_A.library or mon_path, encoding='utf-8-sig')).items() if isinstance(v, dict) and v.get('tracker')}
 LIB_ROWS = sorted({v.get('trackerName', v['name']): v for v in reversed(list(LIB.values()))}.items(), key=lambda kv: kv[0].lower())
 LIB_LAST = len(LIB_ROWS) + 1
 LIB_NAMES = f"Monsters!$A$2:$A${LIB_LAST}"
@@ -28,7 +28,7 @@ def lookup(r, col):
     m = lambda nm: f"INDEX({rng},MATCH({nm},{LIB_NAMES},0))"
     return (f'=IF(TRIM($C{r})="","",IFERROR({m(f"TRIM($C{r})")},IFERROR({m(f"TRIM(LEFT(TRIM($C{r}),LEN(TRIM($C{r}))-2))")},'
             f'IFERROR({m(f"TRIM(LEFT(TRIM($C{r}),LEN(TRIM($C{r}))-3))")},""))))')
-ENC = json.load(open(enc_path, encoding='utf-8'))
+ENC = json.load(open(enc_path, encoding='utf-8-sig'))
 
 # The template has SoftMaker extLst/attributes openpyxl can't read: clean an in-memory copy.
 buf = io.BytesIO()
@@ -79,8 +79,12 @@ for b in ENC['battles']:
     r, used, links = 2, [], {}
     def friendly(name):
         row = rows_by_name.get(name) or rows_by_lower.get(str(name).strip().lower())
-        if not row: raise SystemExit(f'"{name}" not found in template column C')
-        return snap(row)
+        if row: return snap(row)
+        if not rows_by_name: raise SystemExit(f'"{name}" not found in template column C')
+        # a player the template doesn't know (typed in the Encounter Builder): the first player row's look, own name, no stats
+        rs = snap(next(iter(rows_by_name.values())))
+        blank = {3: str(name).strip(), 4: None, 5: None, 6: 0, 7: 0, 33: None}   # C name, D AC, E DC, F MHP, G CHP, AG note
+        return [(st, blank.get(c, v)) for c, (st, v) in enumerate(rs, start=1)]
     for name in ENC.get('players', []):
         put(ws, r, friendly(name)); ws.cell(r, 1).value = None; used.append(r); r += 1
     for e in b['monsters']:
@@ -149,4 +153,5 @@ ls.freeze_panes = 'A2'; ls.auto_filter.ref = f'A1:I{LIB_LAST}'
 ls.cell(1, 11).value = 'Type a Name from column A in the empty rows at the bottom of a battle sheet ("Name 3" works too). Add your own NPCs here to reuse them.'
 ls.sheet_properties.tabColor = '808080'
 wb.remove(tpl); wb.active = 0; wb.worksheets[0].sheet_view.tabSelected = True
-wb.save(out); print('wrote', out)
+tmp = out + '.part'   # written in full first, then put in place: a failed save never leaves half a file
+wb.save(tmp); os.replace(tmp, out); print('wrote', out)

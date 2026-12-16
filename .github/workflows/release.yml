@@ -2,6 +2,8 @@
 # Push a version tag to make a release:   git tag v1.0   then   git push origin v1.0
 # The release has one zip: the tools folder as it is in git (pages, monsters.json, template…) with the two exe files
 # in it, since the exe reads those files from the folder it is in. Only the SRD library: private files are not in git.
+# The folder in the zip is always "dnd-encounter-tools" (no version), so a new release can be unpacked over the old
+# folder: the saved encounters and settings (EncounterBuilder/_appdata) and the private folder stay.
 # Run it by hand (Actions → Release → Run workflow) to only build and get the zip as a download, without a release.
 name: Release
 
@@ -35,10 +37,10 @@ jobs:
           REF: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
         run: |
           $name = "dnd-encounter-tools-$env:REF"
-          git archive --format=zip --prefix="$name/" -o src.zip HEAD
+          git archive --format=zip --prefix="dnd-encounter-tools/" -o src.zip HEAD
           Expand-Archive src.zip -DestinationPath out
-          Copy-Item "Encounter Builder.exe", "Combat Tracker.exe" "out/$name/"
-          Compress-Archive -Path "out/$name" -DestinationPath "$name.zip"
+          Copy-Item "Encounter Builder.exe", "Combat Tracker.exe" "out/dnd-encounter-tools/"
+          Compress-Archive -Path "out/dnd-encounter-tools" -DestinationPath "$name.zip"
           "ZIP=$name.zip" >> $env:GITHUB_ENV
 
       - name: Release

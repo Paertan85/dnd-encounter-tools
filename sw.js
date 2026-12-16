@@ -20,7 +20,8 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    // only this tool's old copies: other projects on the same github.io address keep theirs
+    .then(ks => Promise.all(ks.filter(k => k.startsWith("dnd-tools-") && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -30,7 +31,8 @@ self.addEventListener("fetch", e => {
   const key = url.origin + url.pathname;   // the same file whatever comes after ? or #
   e.respondWith(caches.open(CACHE).then(async c => {
     const kept = await c.match(key);
-    const fresh = fetch(key, { cache: "no-cache" }).then(r => { if (r.ok) c.put(key, r.clone()); return r; });
+    // waits until the new copy is stored, so the browser doesn't stop the worker half-way (a failed store keeps the old copy)
+    const fresh = fetch(key, { cache: "no-cache" }).then(r => r.ok ? c.put(key, r.clone()).then(() => r, () => r) : r);
     if (kept) { e.waitUntil(fresh.catch(() => {})); return kept; }
     return fresh.catch(() => new Response("Offline, and this file was not saved for offline use.", { status: 503 }));
   }));

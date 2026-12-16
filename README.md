@@ -14,6 +14,8 @@ You need Windows 10 or 11.
 1. Download the zip from the latest release: https://github.com/Paertan85/dnd-encounter-tools/releases/latest and unpack it. The exe files need the rest of the folder (the pages, `EncounterBuilder\monsters.json`…): keep them together.
 2. Start `Encounter Builder.exe`. Try one of the encounters in `EncounterBuilder\examples\` (**Open…** in the Encounter panel).
 
+**Updating:** unpack the new zip over the old `dnd-encounter-tools` folder and replace the files. Your saved encounters, sheets and settings (`EncounterBuilder\_appdata`) and your `EncounterBuilder\private` folder stay as they are. (Unpacked somewhere else, the new version starts empty: copy those two folders over from the old one. The v1.0 zip had a folder named `dnd-encounter-tools-v1.0`.)
+
 From a clone of the repo, with Python 3: `EncounterBuilder\build_exe.bat` builds `Encounter Builder.exe` and `Combat Tracker.exe` in the top folder (the first build installs its tools into `EncounterBuilder\_buildenv`). Without building: `EncounterBuilder\Encounter Builder.bat` starts the same app with your normal Python. The two `.html` pages also work in a browser on their own; drop `EncounterBuilder\monsters.json` on the Encounter Builder page once.
 
 ## On a tablet

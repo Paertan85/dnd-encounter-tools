@@ -765,6 +765,8 @@ function creatureSize(t) {
   return SIZES.find(s => s.toLowerCase() === first.toLowerCase()) || "Other";
 }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// a web link from monster data: only https (a javascript: link in a file could run script)
+const safeUrl = u => typeof u === "string" && /^https:\/\//i.test(u.trim()) ? u.trim() : "";
 
 // Monsters besides the library that this browser keeps: your edits (✎, source "My monsters") and the statblocks that
 // came with an encounter link (📱 QR code…). In the desktop app your edits go to my-monsters.json in a private folder
@@ -896,7 +898,7 @@ function renderList() {
   const ul = $("list");
   ul.innerHTML = filtered.map(x => `
     <li data-key="${esc(x.key)}" class="${x.key === selKey ? "sel" : ""}">
-      <span class="nm"><button class="ladd${encCount(x.key) ? " has" : ""}" title="Add to encounter (Shift: +5)">${encCount(x.key) ? "×" + encCount(x.key) : "+"}</button>${esc(x.m.name)}${x.m.ddb ? `<a class="ddb" href="${esc(x.m.ddb)}" target="_blank" rel="noopener" title="Open on D&D Beyond">↗</a>` : ""}</span><span class="cr">CR ${esc(x.m.cr)}</span>
+      <span class="nm"><button class="ladd${encCount(x.key) ? " has" : ""}" title="Add to encounter (Shift: +5)">${encCount(x.key) ? "×" + encCount(x.key) : "+"}</button>${esc(x.m.name)}${safeUrl(x.m.ddb) ? `<a class="ddb" href="${esc(safeUrl(x.m.ddb))}" target="_blank" rel="noopener" title="Open on D&D Beyond">↗</a>` : ""}</span><span class="cr">CR ${esc(x.m.cr)}</span>
       <span class="sub">${esc(x.m.type)}${x.al !== "(none)" ? " · " + esc(x.al) : ""}${x.habs.length ? " · " + esc(x.habs.join(", ")) : ""}</span><span class="xp">${x.m.xp != null ? Number(x.m.xp).toLocaleString() + " XP" : ""}</span>
     </li>`).join("");
   updateListPins();
@@ -935,7 +937,7 @@ function cardHtml(x, terms, extra = "") {
   const tr = m.tracker || {};
   return `
     <article class="sb${isPin ? " pinned" : ""}" data-key="${esc(x.key)}">
-      <h2>${cardBtns(x, isPin)}${esc(m.name)}${m.ddb ? `<a class="ddb" href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
+      <h2>${cardBtns(x, isPin)}${esc(m.name)}${safeUrl(m.ddb) ? `<a class="ddb" href="${esc(safeUrl(m.ddb))}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
       <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""}</div>
       ${extra}
       <div class="tags">
@@ -1020,7 +1022,7 @@ function easyCardHtml(x, terms, extra = "") {
   }).join("");
   return `
     <article class="sb${isPin ? " pinned" : ""}" data-key="${esc(x.key)}">
-      <h2>${cardBtns(x, isPin)}${esc(m.name)}${m.ddb ? `<a class="ddb" href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
+      <h2>${cardBtns(x, isPin)}${esc(m.name)}${safeUrl(m.ddb) ? `<a class="ddb" href="${esc(safeUrl(m.ddb))}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
       <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""}<span class="xpv"> · CR ${esc(m.cr)}${m.xp != null ? ` (${Number(m.xp).toLocaleString()} XP)` : ""}</span></div>
       ${extra}
       <div class="stats">
@@ -1451,15 +1453,35 @@ let spells = null, spellSel = null, spellShown = [];
 let spellUi = { cls: "", lv: -1, text: false };
 try { Object.assign(spellUi, JSON.parse(localStorage.getItem(SPELL_UI_KEY)) || {}); } catch {}
 const spellUiSave = () => { try { localStorage.setItem(SPELL_UI_KEY, JSON.stringify(spellUi)); } catch {} };
+// Spell text is HTML. Only these plain formatting tags are kept, without any attribute; anything else becomes its text.
+const SPELL_TAGS = new Set(["P", "B", "I", "EM", "STRONG", "BR", "UL", "OL", "LI", "TABLE", "CAPTION", "THEAD", "TBODY", "TR", "TH", "TD"]);
+function cleanHtml(html) {
+  const t = document.createElement("template"); t.innerHTML = String(html ?? "");
+  const walk = node => {
+    for (const el of [...node.children]) {
+      if (!SPELL_TAGS.has(el.tagName)) { el.replaceWith(/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName) ? "" : document.createTextNode(el.textContent)); continue; }
+      for (const a of [...el.attributes]) el.removeAttribute(a.name);
+      walk(el);
+    }
+  };
+  walk(t.content);
+  return t.innerHTML;
+}
+const spText = v => v == null || typeof v === "object" ? "" : String(v);
 function spellsIngest(text) {
   const d = JSON.parse(text);
-  if (!Array.isArray(d.spells)) throw new Error("no spells in that file");
+  if (!d || !Array.isArray(d.spells)) throw new Error("no spells in that file");
+  d.spells = d.spells.filter(s => s && typeof s === "object" && typeof s.name === "string" && s.name.trim()).map(s => ({ ...s,
+    id: spText(s.id) || s.name, school: spText(s.school), time: spText(s.time), range: spText(s.range), components: spText(s.components),
+    duration: spText(s.duration), source: spText(s.source), level: Math.max(0, Math.min(9, parseInt(s.level) || 0)),
+    classes: strList(s.classes), text: cleanHtml(s.text), higher: s.higher ? cleanHtml(s.higher) : "" }));
+  if (!d.spells.length) throw new Error("no spells in that file");
   for (const s of d.spells) {
     s.key = (s.name + " " + s.school).toLowerCase();
     s.plain = (s.text + " " + (s.higher || "")).replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").toLowerCase();
   }
   spells = d.spells;
-  try { localStorage.setItem(SPELL_KEY, text); } catch {}
+  try { localStorage.setItem(SPELL_KEY, JSON.stringify(d)); } catch {}
   spellIndex();
 }
 // --- spell names in a monster's Spellcasting become links to the Spells window. Only the part after the
@@ -1636,7 +1658,7 @@ function spellCardShow() {
   if (li) li.scrollIntoView({block: "nearest"});
   if (!s) { $("spCard").innerHTML = `<div class="empty">No spell selected</div>`; return; }
   const kind = s.level ? `Level ${s.level} ${esc(s.school)}` : `${esc(s.school)} Cantrip`;
-  const cls = s.classes.map(c => `<button data-cls="${c}" class="${c === spellUi.cls ? "on" : ""}" title="Show the ${c} spell list">${c}</button>`).join("");
+  const cls = s.classes.map(c => `<button data-cls="${esc(c)}" class="${c === spellUi.cls ? "on" : ""}" title="Show the ${esc(c)} spell list">${esc(c)}</button>`).join("");
   const more = s.higher ? s.higher.replace(/^<p>/, `<p><b>${s.level ? "Using a Higher-Level Spell Slot." : "Cantrip Upgrade."}</b> `) : "";
   $("spCard").innerHTML = `<article class="spell">
     <h3>${highlight(esc(s.name), terms)}${s.concentration ? `<span class="badge" title="Concentration">Concentration</span>` : ""}${s.ritual ? `<span class="badge" title="Can be cast as a Ritual (10 minutes longer, no spell slot)">Ritual</span>` : ""}</h3>
@@ -1676,6 +1698,7 @@ document.addEventListener("keydown", e => {
   if ((e.key === "m" || e.key === "M") && battleView && !typing(el) && !e.ctrlKey && !e.altKey && !e.metaKey) { toggleHead(); return; }
   if (e.key === "/" && !typing(el)) { e.preventDefault(); $("q").focus(); $("q").select(); return; }
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if (battleView) return;   // in Run battle the arrows scroll the statblocks: picking a library monster would end the battle view
   if (typing(el) && el !== $("q")) return;   // the search box keeps arrow navigation through the list
   if (!filtered.length) return;
   e.preventDefault();
@@ -1701,16 +1724,34 @@ const newBattle = n => ({ title: `${n} Strid`, notes: "", monsters: [] });
 // a new encounter keeps the party (players, companions, level) of the one before it
 const newEnc = prev => ({ session: "Encounter", players: prev && prev.players ? [...prev.players] : ["Fighter", "Rogue", "Cleric", "Wizard"],
   companions: prev && prev.companions ? [...prev.companions] : [], level: (prev && prev.level) || 5, battles: [newBattle(1)], cur: 0 });
-// monster rows from a file or storage: ids as text, counts as whole numbers 1..99 ("2" -> 2)
-const cleanMonsters = list => (Array.isArray(list) ? list : [])
-  .map(m => ({ id: String(m?.id ?? "").trim(), count: Math.min(99, parseInt(m?.count) || 0) }))
-  .filter(m => m.id && m.count > 0);
+// monster rows from a file or storage: ids as text, counts as whole numbers 1..99 ("2" -> 2, none -> 1, like the
+// Combat Tracker and the Excel tracker); the same monster twice becomes one row with both counts
+function cleanMonsters(list) {
+  const rows = new Map();
+  for (const m of Array.isArray(list) ? list : []) {
+    const id = String(m?.id ?? "").trim(), n = m?.count == null || m.count === "" ? 1 : parseInt(m.count) || 0;
+    if (id && n > 0) rows.set(id, Math.min(99, (rows.get(id) || 0) + n));
+  }
+  return [...rows].map(([id, count]) => ({ id, count }));
+}
+const splitNames = v => v.split(",").map(s => s.trim()).filter(Boolean);
+const strList = v => (Array.isArray(v) ? v.map(x => x == null || typeof x === "object" ? "" : String(x).trim()) : typeof v === "string" ? splitNames(v) : []).filter(Boolean);
+// An encounter from a file, a link or the storage, made safe to show: names as lists of text, the level 1..20, battles
+// as objects. What the file leaves out (players, companions, level) comes from prev, the party set in the panel.
+function normEnc(d, prev) {
+  const lv = parseInt(d.level), battles = (Array.isArray(d.battles) ? d.battles : []).filter(b => b && typeof b === "object" && !Array.isArray(b))
+    .map((b, i) => ({ title: String(b.title ?? "").trim() || newBattle(i + 1).title, notes: typeof b.notes === "string" ? b.notes : "",
+      monsters: cleanMonsters(b.monsters), defeated: strList(b.defeated) }));
+  if (!battles.length) battles.push(newBattle(1));
+  const def = newEnc(prev);
+  return { session: String(d.session ?? "").trim() || "Encounter",
+    players: d.players != null ? strList(d.players) : def.players, companions: d.companions != null ? strList(d.companions) : def.companions,
+    level: lv >= 1 && lv <= 20 ? lv : def.level, battles, cur: Math.max(0, Math.min(battles.length - 1, parseInt(d.cur) || 0)) };
+}
 let enc;
 try { enc = JSON.parse(localStorage.getItem(ENC_KEY)); } catch {}
-if (!enc || !Array.isArray(enc.battles) || !enc.battles.length) enc = newEnc();
-else enc.battles.forEach(b => { b.monsters = cleanMonsters(b.monsters); });
+enc = enc && typeof enc === "object" && Array.isArray(enc.battles) && enc.battles.length ? normEnc(enc) : newEnc();
 const curB = () => enc.battles[Math.min(enc.cur || 0, enc.battles.length - 1)];
-const splitNames = v => v.split(",").map(s => s.trim()).filter(Boolean);
 const byKey = k => monsters.find(x => x.key === k);
 function encCount(k) { const e = curB().monsters.find(m => m.id === k); return e ? e.count : 0; }
 function encSave() { try { localStorage.setItem(ENC_KEY, JSON.stringify(enc)); } catch {} }
@@ -1720,8 +1761,8 @@ function encChanged(full) { encSave(); encRefresh(full); }
 addEventListener("storage", e => {
   if (e.key !== ENC_KEY || e.storageArea !== localStorage) return;
   let n; try { n = JSON.parse(e.newValue); } catch {}
-  if (!n || !Array.isArray(n.battles) || !n.battles.length) return;
-  n.battles.forEach(b => { b.monsters = cleanMonsters(b.monsters); });
+  if (!n || typeof n !== "object" || !Array.isArray(n.battles) || !n.battles.length) return;
+  n = normEnc(n, enc);
   n.cur = Math.min(enc.cur || 0, n.battles.length - 1);
   enc = n; encRefresh();
 });
@@ -1740,18 +1781,19 @@ function encRefresh(full) {
 }
 function encAdd(key, n) {
   const b = curB(); let e = b.monsters.find(m => m.id === key);
-  if (!e) { e = { id: key, count: 0 }; b.monsters.push(e); }
+  if (!e) { e = { id: key, count: 0 }; b.monsters.push(e); undefeat(b, key); }   // added again: not hidden as defeated
   e.count = Math.max(0, e.count + n);
-  if (!e.count) b.monsters.splice(b.monsters.indexOf(e), 1);
+  if (!e.count) { b.monsters.splice(b.monsters.indexOf(e), 1); undefeat(b, key); }
   if ($("enc").hidden) showEnc(true);
   encChanged();
 }
 function encSet(key, n) {
   const b = curB(), e = b.monsters.find(m => m.id === key); if (!e) return;
   n = Math.max(0, Math.min(99, parseInt(n) || 0));
-  if (!n) b.monsters.splice(b.monsters.indexOf(e), 1); else e.count = n;
+  if (!n) { b.monsters.splice(b.monsters.indexOf(e), 1); undefeat(b, key); } else e.count = n;
   encChanged();
 }
+function undefeat(b, key) { if (b.defeated) b.defeated = b.defeated.filter(d => d !== key); }
 // difficulty of one battle: 0..6 (within 10% of a budget counts as that budget), written out in RATES
 const RATES = ["Below Low", "Low", "Low to Moderate", "Moderate", "Moderate to High", "High", "Above High"];
 function rateIdx(xp, [low, mod, high]) {
@@ -1843,16 +1885,17 @@ function sessionSummary(bud, players, lvl) {
     <tr class="avg"><td>Average</td><td>${fmt(Math.round(tot / n))}</td><td>${rateXp(tot / n, bud)}</td></tr></tbody></table>`;
   return h;
 }
-function encExportObj() {
-  const battles = enc.battles.filter(b => b.monsters.length).map(b => ({
+// all: also the battles without monsters that have notes or a name of their own (Save, QR code), so prepared notes are kept
+function encExportObj(all) {
+  const battles = enc.battles.filter((b, i) => b.monsters.length || (all && ((b.notes || "").trim() || (b.title || "") !== newBattle(i + 1).title))).map(b => ({
     title: b.title || "Strid", notes: b.notes || "",
     monsters: b.monsters.map(e => ({ id: e.id, count: e.count, name: byKey(e.id)?.m.name }))
   }));
   return { session: enc.session || "Encounter", players: enc.players, companions: enc.companions, level: enc.level, battles };
 }
 async function encExport() {
-  const obj = encExportObj();
-  if (!obj.battles.length) { alert("Add some monsters first."); return; }
+  const obj = encExportObj(true);
+  if (!obj.battles.length) { alert("Add some monsters or notes first."); return; }
   const text = JSON.stringify(obj, null, 1);
   const name = (obj.session.replace(/[<>:"/\\|?*]/g, "").trim() || "encounter") + ".encounter.json";
   if (app) {  // desktop app: native Save dialog
@@ -1873,13 +1916,11 @@ async function encExport() {
 }
 function encImport(text) {
   let d; try { d = JSON.parse(text); } catch (err) { alert("Not valid JSON: " + err.message); return; }
-  if (!Array.isArray(d.battles)) { alert("No battles in that file."); return false; }
+  if (!d || typeof d !== "object" || !Array.isArray(d.battles)) { alert("No battles in that file."); return false; }
   if (enc.battles.some(b => b.monsters.length) &&
       !confirm(`Open "${d.session || "Encounter"}"? It replaces the current encounter (save it first if you want to keep it).`)) return false;
-  enc = { session: d.session || "Encounter", players: d.players || newEnc().players, companions: d.companions || [], level: d.level || 5,
-    battles: d.battles.map((b, i) => ({ title: b.title || newBattle(i + 1).title, notes: b.notes || "",
-      monsters: cleanMonsters(b.monsters) })), cur: 0 };
-  if (!enc.battles.length) enc.battles.push(newBattle(1));
+  enc = normEnc({ ...d, cur: 0 }, enc);
+  enc.battles.forEach(b => b.defeated = []);
   showEnc(true); encChanged();
   return true;
 }
@@ -1941,7 +1982,7 @@ window.addEventListener("pywebviewready", () => {
 });
 $("encImport").onclick = () => $("encFile").click();
 $("encFile").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(encImport); e.target.value = ""; };
-$("encClearB").onclick = () => { if (curB().monsters.length && confirm(`Remove all monsters from "${curB().title}"?`)) { curB().monsters = []; encChanged(); } };
+$("encClearB").onclick = () => { if (curB().monsters.length && confirm(`Remove all monsters from "${curB().title}"?`)) { curB().monsters = []; curB().defeated = []; encChanged(); } };
 $("encDelB").onclick = () => {
   if (enc.battles.length < 2 || !confirm(`Delete the battle "${curB().title}" and its monsters?`)) return;
   enc.battles.splice(enc.cur, 1); enc.cur = Math.max(0, enc.cur - 1); encChanged();
@@ -2193,7 +2234,7 @@ async function unpackEnc(s) {
 }
 let shareN = 0;
 async function shareRender() {
-  const n = ++shareN, obj = encExportObj();
+  const n = ++shareN, obj = encExportObj(true);
   const extra = [...new Set(obj.battles.flatMap(b => b.monsters.map(e => e.id)))].map(byKey).filter(x => x && x.m.source !== SRD_SOURCE);
   $("shPrivL").hidden = !extra.length;
   $("shPrivT").textContent = `Also send ${plural(extra.length, "statblock")} that the website doesn't have: ${extra.map(x => x.m.name).join(", ")}. The tablet keeps them for next time.`;
@@ -2209,7 +2250,7 @@ async function shareRender() {
   $("shNote").textContent = `The link holds the whole encounter (${fmt(url.length)} characters). Nothing is stored on a server.`;
 }
 $("encShare").onclick = () => {
-  if (!encExportObj().battles.length) { alert("Add some monsters first."); return; }
+  if (!encExportObj(true).battles.length) { alert("Add some monsters or notes first."); return; }
   $("shareDlg").showModal(); shareRender();
 };
 $("shareDlg").addEventListener("change", shareRender);
@@ -2399,8 +2440,10 @@ function qrSvg(mod, px) {
 function loadText(text, from) {
   let data;
   try { data = JSON.parse(text); } catch (err) { alert("Not valid JSON: " + err.message); return; }
-  if (Array.isArray(data.spells)) { spells = null; try { spellsIngest(text); showSpells(); } catch (err) { alert(err.message); } return; }   // a dropped spells.json
+  if (data && Array.isArray(data.spells)) { spells = null; try { spellsIngest(text); showSpells(); } catch (err) { alert(err.message); } return; }   // a dropped spells.json
   if (Array.isArray(data.battles)) { if (monsters.length) encImport(text); else alert("That is an encounter file. Load monsters.json first."); return; }
+  if (!data || typeof data !== "object" || !Object.entries(data).some(([k, v]) => !k.startsWith("_") && v && typeof v === "object" && typeof v.name === "string"))
+    { alert("There are no monsters in that file, so the library stays as it is. Drop monsters.json, a spells file or an encounter file."); return; }
   try { localStorage.setItem(CACHE_KEY, text); } catch {}
   ingest(data, from);
 }

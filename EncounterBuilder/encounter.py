@@ -105,7 +105,7 @@ def load_monsters(files=None, used=None):
     lib = {}
     for path in files or monster_files():
         try:
-            with open(path, encoding='utf-8') as f:
+            with open(path, encoding='utf-8-sig') as f:   # -sig: also a file saved with a BOM
                 data = json.load(f)
         except (OSError, ValueError) as e:
             print(f'Skipped {path}: {e}', file=sys.stderr)
@@ -127,7 +127,7 @@ def write_library(M, work):
 
 
 def load_party():
-    with open(PARTY_PATH, encoding='utf-8') as f:
+    with open(PARTY_PATH, encoding='utf-8-sig') as f:
         return json.load(f)
 
 
@@ -263,7 +263,28 @@ def cmd_show(a):
             print('DM note:', m['dmNote'])
 
 
+def free_path(path):
+    """path, or "name (2).xlsx", "name (3).xlsx"… when it exists: a tracker filled in at the table is never overwritten."""
+    base, ext = os.path.splitext(path)
+    n = 2
+    while os.path.exists(path):
+        path = f'{base} ({n}){ext}'; n += 1
+    return path
+
+
 # ---------- budget ----------
+def enc_budgets(E, names, P):
+    """(budget per battle, budget for the day, level) for the players. The encounter's own level (the Encounter
+    Builder sets one for the whole party) counts for every player; without one, each player's level in party.json."""
+    try:
+        lv = int(E.get('level'))
+    except (TypeError, ValueError):
+        lv = None
+    if lv in BUDGET and names:
+        return [v * len(names) for v in BUDGET[lv]], DAY_BUDGET[lv] * len(names), lv
+    return party_budget(names, P), party_day_budget(names, P), party_level(names, P)
+
+
 def party_budget(names, P):
     tot = [0, 0, 0]
     for n in names:
@@ -362,15 +383,16 @@ def cmd_budget(a):
     names = [s.strip() for s in a.party.split(',')] if a.party else None
     if a.enc:
         E = load_encounter(a.enc, M)
-        names = canon_names(names or E.get('players') or P['default'], P)
-        b = party_budget(names, P)
-        lvl = party_level(names, P)
+        if names:   # --party: the levels in party.json
+            names = canon_names(names, P); b, day, lvl = party_budget(names, P), party_day_budget(names, P), party_level(names, P)
+        else:
+            names = canon_names(E.get('players') or P['default'], P); b, day, lvl = enc_budgets(E, names, P)
         print(f"Party: {', '.join(names)} (level {lvl}) -> Low {b[0]:,} / Moderate {b[1]:,} / High {b[2]:,} per battle")
         results = []
         for bt in E['battles']:
             xp, r = battle_report(M, bt['title'], [(x['id'], x['count']) for x in bt['monsters']], b, lvl)
             results.append((bt['title'], xp, r))
-        session_report(results, b, party_day_budget(names, P))
+        session_report(results, b, day)
         return
     names = canon_names(names or P['default'], P)
     b = party_budget(names, P)
@@ -427,7 +449,7 @@ def cmd_build(a):
         sys.exit('No battles with monsters in ' + a.enc)
     names = canon_names(E.get('players') or P['default'], P)
     E['players'] = names
-    b = party_budget(names, P)
+    b, day, _ = enc_budgets(E, names, P)
     # validate ids, fill xp strings, collect a slim monster file
     slim = {}
     for bt in E['battles']:
@@ -437,7 +459,7 @@ def cmd_build(a):
         bt.setdefault('xp', nearest_label(xp, b))
     a.outdir = a.outdir or os.path.dirname(os.path.abspath(a.enc))
     os.makedirs(a.outdir, exist_ok=True)
-    xlsx = os.path.join(a.outdir, f'{session} - CombatTracker.xlsx')
+    xlsx = free_path(os.path.join(a.outdir, f'{session} - CombatTracker.xlsx'))
     work = a.work or os.path.join(HERE, '_work')  # never the system temp (C:)
     os.makedirs(work, exist_ok=True)
     mon_s, enc_s = os.path.join(work, 'monsters.slim.json'), os.path.join(work, 'encounter.json')
@@ -485,7 +507,7 @@ def cmd_build(a):
         xp, r = battle_report(M, bt['title'], [(x['id'], x['count']) for x in bt['monsters']], b, quiet=True)
         results.append((bt['title'], xp, r))
         print(f"{bt['title']}: {bt['xp']} ({r})")
-    session_report(results, b, party_day_budget(names, P))
+    session_report(results, b, day)
     print('OK' if not problems else 'PROBLEMS:\n' + '\n'.join(problems))
     print(xlsx)
     return [xlsx]
@@ -501,7 +523,7 @@ def cmd_tracker(a):
     names = canon_names(E.get('players') or P['default'], P)
     E['players'] = names
     session = re.sub(r'[<>:"/\\|?*]', '', E.get('session') or 'Encounter').strip() or 'Encounter'
-    out = a.out or os.path.join(os.path.dirname(os.path.abspath(a.enc)), f'{session} - CombatTracker.xlsx')
+    out = a.out or free_path(os.path.join(os.path.dirname(os.path.abspath(a.enc)), f'{session} - CombatTracker.xlsx'))
     work = os.path.join(HERE, '_work'); os.makedirs(work, exist_ok=True)
     enc_s = os.path.join(work, 'tracker-encounter.json')
     lib_s = write_library(M, work)
@@ -512,13 +534,13 @@ def cmd_tracker(a):
     finally:
         remove_quietly(enc_s, lib_s)
     try:
-        b = party_budget(names, P)
+        b, day, _ = enc_budgets(E, names, P)
         results = []
         for bt in E['battles']:
             xp, r = battle_report(M, bt['title'], [(x['id'], x['count']) for x in bt['monsters']], b, quiet=True)
             results.append((bt['title'], xp, r))
             print(f"{bt['title']}: {nearest_label(xp, b)} ({r})")
-        session_report(results, b, party_day_budget(names, P))
+        session_report(results, b, day)
     except SystemExit as e:  # the tracker is written; only the XP summary is skipped
         print(f'(no XP summary: {e})')
     print('wrote', out)

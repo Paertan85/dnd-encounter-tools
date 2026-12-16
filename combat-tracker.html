@@ -345,6 +345,8 @@ html.noseg #delSheet::before { content: "🗑"; }
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// a web link from monster data: only https (a javascript: link in a file could run script)
+const safeUrl = u => typeof u === "string" && /^https:\/\//i.test(u.trim()) ? u.trim() : "";
 const TOUCH = matchMedia("(pointer: coarse)").matches;   // a tablet: tapping, no mouse, no hover
 const KEY = "combatTracker.state", PARTY_KEY = "combatTracker.party", VIEW_KEY = "combatTracker.view";
 const ENC_KEY = "monsterBrowser.encounter", MON_CACHE = "monsterBrowser.data";   // the Encounter Builder's keys (old name kept so saved data survives)
@@ -372,7 +374,7 @@ let state = load();
 function load() {
   let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!s || !Array.isArray(s.sheets) || !s.sheets.length) s = { sheets: [newSheet("1 Strid")], cur: 0 };
-  s.sheets.forEach(sh => { sh.rows = (sh.rows || []).map(r => newRow(r.kind === "party" ? "party" : "enemy", r)); delete sh.turn; delete sh.round; });
+  s.sheets.forEach(sh => { sh.rows = (Array.isArray(sh.rows) ? sh.rows : []).filter(r => r && typeof r === "object").map(r => newRow(r.kind === "party" ? "party" : "enemy", { ...r, name: nameOf(r.name) })); delete sh.turn; delete sh.round; });
   s.sheets.forEach(sh => sh.rows.forEach(r => {   // saved before THP kept every grant: one THP value and where it started
     if (r.thp !== undefined) { if (String(r.thp).trim() && !r.thps.length) r.thps = [{ v: r.thp, at: r.thpAt | 0 }]; delete r.thp; delete r.thpAt; }
   }));
@@ -393,7 +395,9 @@ function remember(r) {
   party[r.name.trim().toLowerCase()] = { note2: r.note2, ac: r.ac, mhp: r.mhp, dex: r.dex, color: r.color };
   try { localStorage.setItem(PARTY_KEY, JSON.stringify(party)); } catch {}
 }
-const partyRow = name => newRow("party", { name, ...(party[String(name).trim().toLowerCase()] || {}) });
+function nameOf(v) { return v == null || typeof v === "object" ? "" : String(v).trim(); }   // a name from a file or link: always text (a function: load() needs it before this line)
+const partyRow = name => { name = nameOf(name); return newRow("party", { name, ...(name && party[name.toLowerCase()] || {}) }); };
+const nameList = v => (Array.isArray(v) ? v.map(nameOf) : typeof v === "string" ? v.split(",").map(nameOf) : []).filter(Boolean);
 
 // undo: a copy of the whole state before each change (last 100)
 const undoStack = [];
@@ -429,7 +433,7 @@ function hpRun(r, mhp) {
   const n = Math.max(r.dmg.length, ...grants.map(x => x.at), ...heals.map(x => x.at));
   for (let i = 0; i <= n; i++) {
     while (g < grants.length && grants[g].at <= i) temp = Math.max(0, num(grants[g++].v) || 0);
-    while (h < heals.length && heals[h].at <= i) { if (hp !== null) hp += heals[h].v; h++; }
+    while (h < heals.length && heals[h].at <= i) { if (hp !== null) hp = Math.min(mhp, hp + heals[h].v); h++; }   // never above Max HP
     const d = num(r.dmg[i]);
     if (i < r.dmg.length && Number.isFinite(d)) {
       const t = d > 0 ? Math.min(temp, d) : 0; temp -= t; taken += t;
@@ -528,8 +532,7 @@ function monsterFields(id) {
 }
 function enemyRows(e) {
   const id = String(e.id), cnt = Math.max(1, Math.min(99, parseInt(e.count) || 1));
-  if (!MON[id]) return [newRow("enemy", { name: e.name || id, mid: id })];
-  const base = MON[id].trackerName || MON[id].name, f = monsterFields(id);
+  const base = MON[id] ? MON[id].trackerName || MON[id].name : nameOf(e.name) || id, f = MON[id] ? monsterFields(id) : { mid: id };   // not in the library: name only
   return Array.from({ length: cnt }, (_, i) => newRow("enemy", { ...f, name: cnt === 1 ? base : `${base} ${i + 1}` }));
 }
 
@@ -621,7 +624,7 @@ function statblockHtml(id) {
       ${(s.items || []).map(([n, t]) => `<p>${n ? `<span class="in">${esc(n).replace(/\((Recharge) (\d)(?:\s*[–-]\s*(\d))?\)/i, (m, w, lo, hi) => `(${w}: ${hi && hi !== lo ? lo + "–" + hi : lo} on a 1d6)`)}</span>` : ""}${fmtEasy(t)}</p>`).join("")}</section>`;
   }).join("");
   return `<article class="sbc">
-    <h2>${esc(m.name)}${m.ddb ? `<a href="${esc(m.ddb)}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
+    <h2>${esc(m.name)}${safeUrl(m.ddb) ? `<a href="${esc(safeUrl(m.ddb))}" target="_blank" rel="noopener">D&amp;D Beyond ↗</a>` : ""}</h2>
     <div class="meta">${esc(m.type)}${m.alignment ? ", " + esc(m.alignment) : ""}</div>${/* no CR or XP: like Run battle in the Encounter Builder, they are for planning */ ""}
     <div class="stats">${stat("AC", m.ac)}${stat("HP", lead(m.hp)[0])}${stat("To hit", hits.join(" / "))}${stat("Save DC", dcs.join(" / "))}${stat("Initiative", lead(m.init)[0])}${stat("Speed", m.speed, true)}</div>
     ${abilHtml}
@@ -839,7 +842,7 @@ function cellHtml(r, c, x, rows) {
   }
   if (c.t === "chk") return `<td class="${c.cls}"><input type="checkbox" data-k="conc"${r.conc ? " checked" : ""} title="Concentrating"></td>`;
   if (c.t === "cond") return `<td class="${c.cls}"><button data-k="cond" title="${esc(r.cond.join(", ") || "Click to set conditions")}">${condHtml(r)}</button></td>`;
-  if (c.t === "link") return `<td class="${c.cls}">${r.ddb ? `<a href="${esc(r.ddb)}" target="_blank" rel="noopener" tabindex="-1" title="Open on D&amp;D Beyond">↗</a>` : ""}</td>`;
+  if (c.t === "link") return `<td class="${c.cls}">${safeUrl(r.ddb) ? `<a href="${esc(safeUrl(r.ddb))}" target="_blank" rel="noopener" tabindex="-1" title="Open on D&amp;D Beyond">↗</a>` : ""}</td>`;
   if (c.t === "uses") return `<td class="${c.cls}">${r.kind === "party" ? dsHtml(r) : usesHtml(r)}</td>`;
   if (c.t === "spells") return `<td class="${c.cls}">${r.kind === "party" ? "" : usesHtml(r, true)}</td>`;
   if (c.t === "hp") return `<td class="${c.cls} ${x.cls}" data-c="chp"><input data-k="chp" value="${esc(x.chp ?? "")}" spellcheck="false" autocomplete="off" aria-label="Current HP: type a number to set it, -10 for damage, +10 for healing"></td>`;
@@ -1194,7 +1197,10 @@ function sortRows() {
   applySort(groups);
 }
 const useDexOf = g => g.units.every(u => dexOf(u[0]) !== null);
-// tied units with the same DEX (or no DEX) whose roll-off is missing or came out equal
+// a row's d20 roll-offs, in order (an older save has one number)
+const tieSeq = r => Array.isArray(r.tie) ? r.tie : Number.isFinite(r.tie) ? [r.tie] : [];
+const tieCmp = (a, b) => { const x = tieSeq(a), y = tieSeq(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((y[i] ?? 0) !== (x[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0); return 0; };
+// tied units with the same DEX (or no DEX) whose roll-off is missing, or came out equal: then only those still equal roll again
 function rollOffsNeeded(groups) {
   const need = [];
   for (const g of groups) {
@@ -1202,8 +1208,10 @@ function rollOffsNeeded(groups) {
     for (const u of g.units) { const k = useDex ? dexOf(u[0]) : "none"; if (!level.has(k)) level.set(k, []); level.get(k).push(u); }
     for (const [dex, us] of level) {
       if (us.length < 2) continue;
-      const t = us.map(u => u[0].tie);
-      if (!t.every(Number.isFinite) || new Set(t).size < t.length) need.push({ roll: g.roll, dex: useDex ? dex : null, units: us, again: t.every(Number.isFinite) });
+      if (us.some(u => !tieSeq(u[0]).length)) { need.push({ roll: g.roll, dex: useDex ? dex : null, units: us, again: false }); continue; }
+      const same = new Map();
+      for (const u of us) { const k = tieSeq(u[0]).join(","); if (!same.has(k)) same.set(k, []); same.get(k).push(u); }
+      for (const tied of same.values()) if (tied.length > 1) need.push({ roll: g.roll, dex: useDex ? dex : null, units: tied, again: true });
     }
   }
   return need;
@@ -1230,7 +1238,7 @@ function askD20(need) {
   const again = need.some(n => n.again);
   showPop(`<h4>${again ? "Still the same: roll again" : "Roll-off: roll a d20 each"}</h4>${RULE}<div class="ties ask">${need.map(n =>
     `<div class="h">Roll ${n.roll}${n.dex !== null ? ` · DEX ${n.dex} for ${n.units.length === 2 ? "both" : "all"}` : ""}</div>` + n.units.map(u =>
-      `<span>${esc(unitName(u))}</span><label>d20 <input class="d20In" data-ids="${u.map(r => r.id).join(",")}" value="" inputmode="numeric" placeholder="1–20" aria-label="d20 roll of ${esc(unitName(u))}"></label>`
+      `<span>${esc(unitName(u))}</span><label>d20 <input class="d20In" data-ids="${u.map(r => r.id).join(",")}" data-again="${n.again ? 1 : ""}" value="" inputmode="numeric" placeholder="1–20" aria-label="d20 roll of ${esc(unitName(u))}"></label>`
     ).join("")).join("")}</div>
     <p class="muted">Roll with no modifier and type what the dice show. Highest goes first.</p>
     <div class="acts"><button data-a="next" class="primary">Sort</button></div>`, $("sortBtn"));
@@ -1239,7 +1247,7 @@ function askD20(need) {
     const ins = [...pop.querySelectorAll(".d20In")];
     const bad = ins.find(i => !(Number.isInteger(num(i.value)) && num(i.value) >= 1 && num(i.value) <= 20));
     if (bad) { bad.focus(); bad.select(); bad.setAttribute("aria-invalid", "true"); return; }
-    ins.forEach(i => i.dataset.ids.split(",").forEach(id => { const r = rowById(id); if (r) r.tie = num(i.value); }));
+    ins.forEach(i => i.dataset.ids.split(",").forEach(id => { const r = rowById(id); if (r) r.tie = i.dataset.again ? [...tieSeq(r), num(i.value)] : [num(i.value)]; }));
     sortRows();
   } };
   pop.querySelector(".d20In").focus();
@@ -1252,7 +1260,7 @@ function applySort(groups) {
     const level = new Map();
     for (const u of g.units) { const k = dexKey(u); if (!level.has(k)) level.set(k, []); level.get(k).push(u); }
     for (const us of level.values()) if (us.length < 2) us[0].forEach(r => delete r.tie);   // DEX settled it
-    const order = [...g.units].sort((a, b) => dexKey(b) - dexKey(a) || (b[0].tie ?? 0) - (a[0].tie ?? 0));
+    const order = [...g.units].sort((a, b) => dexKey(b) - dexKey(a) || tieCmp(a[0], b[0]));
     order.forEach((u, i) => u.forEach(r => place.set(r.id, i)));
     result.push({ roll: g.roll, useDex, order });
   }
@@ -1264,7 +1272,7 @@ function applySort(groups) {
   save(); render(focusedCell());
   if (!result.length) { closePop(); return; }
   showPop(`<h4>Same Roll: who goes first</h4>${RULE}<div class="ties res">${result.map(g => `<div class="h">Roll ${g.roll}</div>` + g.order.map((u, i) => {
-    const why = [g.useDex ? `DEX <b>${dexOf(u[0])}</b>` : "", Number.isFinite(u[0].tie) ? `d20 roll-off <b>${u[0].tie}</b>` : ""].filter(Boolean).join(" · ");
+    const why = [g.useDex ? `DEX <b>${dexOf(u[0])}</b>` : "", tieSeq(u[0]).length ? `d20 roll-off <b>${tieSeq(u[0]).join("</b>, then <b>")}</b>` : ""].filter(Boolean).join(" · ");
     return `<span class="n">${i + 1}.</span><span>${esc(unitName(u))}</span><span class="why">${why}</span>`;
   }).join("")).join("")}</div>
     <div class="acts"><button data-a="ok" class="primary">OK</button></div>`, $("sortBtn"));
@@ -1290,15 +1298,15 @@ function rollEnemies(each) {
 function readEncounter() { try { const e = JSON.parse(localStorage.getItem(ENC_KEY)); return e && Array.isArray(e.battles) ? e : null; } catch { return null; } }
 function sheetFromBattle(e, b) {
   return newSheet(b.title || "Battle", [
-    ...(e.players || []).map(partyRow),
-    ...(b.monsters || []).flatMap(enemyRows),
-    ...(e.companions || []).map(partyRow)]);
+    ...nameList(e.players).map(partyRow),
+    ...(Array.isArray(b.monsters) ? b.monsters : []).filter(m => m && typeof m === "object" && m.id != null).flatMap(enemyRows),
+    ...nameList(e.companions).map(partyRow)]);
 }
 // Import encounter: an .encounter.json file (💾 Save… in the Encounter Builder). When this page shares the
 // Encounter Builder's storage (both pages open in the same Chrome or Edge), its current encounter is offered too.
 function openImport() {
   const e = readEncounter();
-  if (e && e.battles.some(b => (b.monsters || []).length)) showImport(e, true);
+  if (e && Array.isArray(e.battles) && e.battles.some(b => b && Array.isArray(b.monsters) && b.monsters.length)) showImport(e, true);
   else $("encFile").click();
 }
 $("encFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) f.text().then(t => openEncounterText(t, f.name)); };
@@ -1310,7 +1318,7 @@ document.addEventListener("drop", e => {
 // also called by the desktop app for a file dropped on Combat Tracker.exe
 window.openEncounterText = (text, name) => {
   let e; try { e = JSON.parse(text); } catch {}
-  if (!e || !Array.isArray(e.battles) || !e.battles.some(b => Array.isArray(b.monsters) && b.monsters.length)) {
+  if (!e || !Array.isArray(e.battles) || !e.battles.some(b => b && Array.isArray(b.monsters) && b.monsters.length)) {
     toast(`<b>${esc(name)}</b> is not an encounter with monsters. Use <b>💾 Save…</b> in the Encounter Builder to make one.`);
     return;
   }
@@ -1318,14 +1326,14 @@ window.openEncounterText = (text, name) => {
 };
 // linkMd: statblocks that came with a link; kept only when sheets are made (not when the box is closed)
 async function showImport(e, fromBrowser, linkMd) {
-  const battles = e.battles.filter(b => Array.isArray(b.monsters) && b.monsters.length);
+  const battles = e.battles.filter(b => b && Array.isArray(b.monsters) && b.monsters.length);
   if (!await monFresh()) { toast("Could not read EncounterBuilder/monsters.json. Keep this page in the tools folder, next to the EncounterBuilder folder."); return; }
   const n = b => b.monsters.reduce((t, m) => t + (parseInt(m.count) || 0), 0);
   // all battles ticked to start with: one click takes them all, or untick the ones not wanted
   showPop(`<h4>${esc(e.session || "Encounter")}</h4><div class="pick">
     ${battles.length > 1 ? `<label class="all"><input type="checkbox" id="pickAll" checked>All battles (${battles.length})</label>` : ""}
     ${battles.map((b, i) => `<label><input type="checkbox" class="pickB" data-i="${i}" checked>${esc(b.title)}<span class="muted">${n(b)} enemies</span></label>`).join("")}</div>
-    <p class="muted"><b>Players:</b> ${esc((e.players || []).join(", ") || "none")}${(e.companions || []).length ? "<br><b>Companions:</b> " + esc(e.companions.join(", ")) : ""}</p>
+    <p class="muted"><b>Players:</b> ${esc(nameList(e.players).join(", ") || "none")}${nameList(e.companions).length ? "<br><b>Companions:</b> " + esc(nameList(e.companions).join(", ")) : ""}</p>
     <div class="acts">${fromBrowser ? `<button data-a="file" title="Open an encounter .json file instead">Open file…</button>` : ""}
       <button data-a="replace" title="Delete the sheets you have now and make one sheet per ticked battle">Replace all sheets</button>
       <button data-a="add" class="primary" title="Keep the sheets you have and add one per ticked battle">Add as new sheets</button></div>`, $("importBtn"));
@@ -1381,7 +1389,7 @@ async function takeLink() {
   if (!e || !Array.isArray(e.battles)) { toast("This link is damaged: the encounter in it could not be read."); return; }
   const md = e.monsterData && typeof e.monsterData === "object" && !Array.isArray(e.monsterData) ? e.monsterData : null;
   delete e.monsterData;
-  if (!e.battles.some(b => Array.isArray(b.monsters) && b.monsters.length)) { toast("The encounter in this link has no monsters."); return; }
+  if (!e.battles.some(b => b && Array.isArray(b.monsters) && b.monsters.length)) { toast("The encounter in this link has no monsters."); return; }
   showImport(e, false, md);
 }
 // The statblocks from a link that this browser keeps: not over the library (SRD) and not over a monster of yours made

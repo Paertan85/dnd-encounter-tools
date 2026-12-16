@@ -1,0 +1,3 @@
+# Windows batch files need CRLF line ends (goto labels), also in the release zip made by git archive
+* text=auto
+*.bat text eol=crlf
