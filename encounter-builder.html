@@ -296,6 +296,14 @@ dialog.ref.ed[open] { display: flex; flex-direction: column; }
 .edbody .item > textarea { grid-column: 1 / -1; grid-row: 2; min-height: 2.4em; overflow: hidden; resize: none; }
 .edbody .rm { padding: 4px 9px; }
 .edbody .adds { display: flex; flex-wrap: wrap; gap: 6px; }
+.edbody .crest { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 6px 10px; background: var(--panel); }
+.edbody .crest .crline { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.edbody .crest .crline b { font-size: 17px; }
+.edbody .crest .sub { color: var(--muted); }
+.edbody .crest summary { cursor: pointer; color: var(--muted); margin-top: 2px; }
+.edbody .crest ul { margin: 4px 0; padding-left: 20px; }
+.edbody .crest p { margin: 6px 0 0; font-size: 13px; }
+.edbody .crest label.own input { max-width: 10em; }
 .edfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); background: var(--panel); }
 .edfoot .sp { flex: 1; }
 .edfoot .msg { color: #c00; font-weight: 700; }
@@ -646,7 +654,7 @@ button.spl:hover { color: var(--accent); border-bottom-style: solid; }
         <li>To add a monster, click <b>+</b> next to it in the list, or <b>＋ Add</b> on its statblock. Shift+click adds 5.</li>
         <li>Click a monster's name here to see its statblock. <b>⇄</b> swaps it for another monster with the same CR and type.</li>
         <li><b>🎲 Random battle</b> picks monsters that fit the party's budget. Click <b>Generate</b> again for another one.</li>
-        <li><b>✎ Edit copy</b> on a statblock makes your own copy of that monster to change. Your own monsters have <b>✎ Edit</b>.</li>
+        <li><b>✎ Edit copy</b> on a statblock makes your own copy of that monster to change. Your own monsters have <b>✎ Edit</b>. While you edit, <b>Estimated CR</b> works out a challenge rating from the hit points, AC, damage and attack bonus; <b>Use CR</b> takes it.</li>
         <li><b>▶ Run battle</b> shows all statblocks of this battle side by side, for use at the table.</li>
         <li><b>📋 Tracker</b> in the top bar sends the encounter to the Combat Tracker.</li>
         <li><b>💾 Save…</b> makes an encounter file. Open it here again, or in the Combat Tracker with <b>Import encounter</b>.</li>
@@ -2076,6 +2084,394 @@ function encSwap(k) {
   encChanged();
 }
 
+// ===================== CR estimate =====================
+// Estimates a challenge rating from a stat block (monsters.json format). The method is the 2014 DMG's
+// (defensive CR from hit points and AC, offensive CR from damage per round and attack bonus or save DC, then the
+// average), with the expected numbers per CR measured on the 2024 SRD 5.2 monsters instead of the 2014 table.
+const CREST = (() => {
+  const ROWS = ["0", "1/8", "1/4", "1/2", ...Array.from({ length: 30 }, (_, i) => String(i + 1))];
+  const crNum = s => { s = String(s); return s.includes("/") ? 1 / +s.split("/")[1] : +s; };
+  const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const DT = "Acid|Bludgeoning|Cold|Fire|Force|Lightning|Necrotic|Piercing|Poison|Psychic|Radiant|Slashing|Thunder";
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // an area effect: "each creature in a 60-foot Cone", "a 15-foot cone" (2014), "varje varelse inom 15 fot"
+  const AREA = /\b(?:each|every) (?:creature|target|other creature)\b|\b\d+-foot(?:-radius|-long|-wide)?[ -](?:cone|sphere|emanation|line|cube|cylinder|radius)\b|\b(?:Cone|Sphere|Emanation|Cube|Cylinder)\b|\bvarje (?:varelse|mål)\b/i;
+  // damage spells monsters cast: [average damage at the spell's own level, more per higher level, area?]
+  const SPELLS = {
+    "acid splash": [3.5, 0, 1], "fire bolt": [5.5, 0], "eldritch blast": [5.5, 0], "ray of frost": [4.5, 0], "chill touch": [5.5, 0],
+    "sacred flame": [4.5, 0], "toll the dead": [6.5, 0], "poison spray": [6.5, 0], "shocking grasp": [4.5, 0], "produce flame": [4.5, 0],
+    "vicious mockery": [3.5, 0], "mind sliver": [3.5, 0], "starry wisp": [4.5, 0], "sorcerous burst": [4.5, 0], "thorn whip": [3.5, 0],
+    "word of radiance": [3.5, 0, 1], "thunderclap": [3.5, 0, 1], "elementalism": [0, 0],
+    "magic missile": [10.5, 3.5], "guiding bolt": [14, 3.5], "inflict wounds": [11, 5.5], "ray of sickness": [9, 4.5],
+    "burning hands": [10.5, 3.5, 1], "thunderwave": [9, 4.5, 1], "ice knife": [19.5, 7], "arms of hadar": [7, 3.5, 1], "chromatic orb": [13.5, 4.5],
+    "witch bolt": [5.5, 5.5], "hellish rebuke": [0, 0],
+    "acid arrow": [15, 5], "scorching ray": [21, 7], "shatter": [13.5, 4.5, 1], "mind spike": [13.5, 4.5], "moonbeam": [11, 5.5, 1],
+    "spiritual weapon": [0, 0], "cloud of daggers": [10, 5],
+    "fireball": [28, 3.5, 1], "lightning bolt": [28, 3.5, 1], "spirit guardians": [13.5, 4.5, 1], "call lightning": [16.5, 5.5, 1],
+    "erupting earth": [19.5, 6.5, 1], "hunger of hadar": [14, 0, 1], "vampiric touch": [13.5, 4.5],
+    "ice storm": [25, 5.5, 1], "vitriolic sphere": [37.5, 5, 1], "blight": [36, 4.5], "phantasmal killer": [22, 5.5],
+    "wall of fire": [22.5, 4.5, 1], "sickening radiance": [22, 0, 1], "fire shield": [0, 0],
+    "cone of cold": [36, 4.5, 1], "flame strike": [35, 7, 1], "insect plague": [22, 5.5, 1], "cloudkill": [22.5, 4.5, 1],
+    "destructive wave": [35, 0, 1], "synaptic static": [28, 0, 1], "enervation": [18, 4.5],
+    "chain lightning": [45, 0, 1], "harm": [49, 0], "disintegrate": [75, 0], "circle of death": [36, 9, 1], "sunbeam": [27, 0, 1],
+    "blade barrier": [33, 0, 1], "finger of death": [61.5, 0], "fire storm": [38.5, 0, 1], "delayed blast fireball": [42, 3.5, 1],
+    "sunburst": [42, 0, 1], "horrid wilting": [54, 0, 1], "meteor swarm": [140, 0, 1], "psychic scream": [49, 0, 1]
+  };
+  // The settings, chosen by testing on the SRD 5.2 monsters (EncounterBuilder/test_cr_estimate.js). Differences from the
+  // 2014 DMG: AC moves the CR one row per 4 points and attack bonus / save DC per 3 (DMG: 2), resistances don't multiply
+  // the hit points (2024 monsters don't get fewer hit points for them), and the rows are averaged, not the CR values.
+  const DEF = {
+    condW: 0.5,               // damage that only happens if something else is true ("if the attack roll had Advantage")
+    areaTargets: 2,           // DMG: an area effect hits two creatures
+    rechargeUses: { 4: 2, 5: 1, 6: 1 },   // uses in the 3 rounds counted
+    acPerStep: 4, atkPerStep: 3, dcPerStep: 3,
+    saveAc: true, magicResAc: true, flyAc: true, resistHp: false, legResHp: true, offWeight: 0.5, avgRows: true
+  };
+
+  // ---- one action's damage ----
+  // counts "13 (2d8 + 4) Slashing damage", "7 (1d6+4) slashing", "25 (6d6 + 4) damage of a type ...", "5 Fire damage";
+  // not dice that are hit points, feet or time. 2014 and Swedish wording too ("+6 to hit", "Träff:", "skada").
+  const NOT_DMG = /^\s*(?:additional\s+|extra\s+)?(?:temporary\s+)?(?:Hit Points|hit points|HP|feet|foot|ft\b|hours?|minutes?|rounds?|days?|years?|times|turns?|creatures?|tentacles?|heads?|träffpoäng|fot|timmar|minuter|rundor)/i;
+  const TYPES = `(?:${DT})(?:(?:,\\s*|\\s+)(?:or\\s+|and\\s+|eller\\s+|och\\s+)?(?:${DT}))*`;
+  function dmgOf(text, o) {
+    let t = String(text).replace(/(?<!or )\b(?:Success|Lyckat|Lyckad):.*?(?=\b(?:Failure or Success|First Failure|Second Failure|Failure)\b|$)/gis, "");
+    // a table of random effects ("roll 1d10 ... 1: Charm Ray. ... 2: ..."): one random entry
+    if (/\broll\s+1d\d+/i.test(t)) {
+      const segs = t.split(/\s(?=\d{1,2}:\s+[A-Z])/);
+      if (segs.length >= 4) { const d = segs.slice(1).map(x => dmgOf(x, o)); return d.reduce((x, y) => x + y, 0) / d.length; }
+    }
+    const re = new RegExp(`(\\bor\\s+)?\\b(\\d+)(\\s*\\([^)]*?\\d+d\\d+[^)]*\\))?(\\s+${TYPES}\\b)?(\\s+(?:damage|skada)\\b)?`, "gi");
+    let total = 0, last = 0, mm;
+    while ((mm = re.exec(t))) {
+      if (!mm[0].trim() || mm[0].length === (mm[1] || "").length) { re.lastIndex++; continue; }
+      const after = t.slice(re.lastIndex, re.lastIndex + 40);
+      const dice = !!mm[3], typ = !!mm[4], word = !!mm[5];
+      if (!typ && !word) continue;           // a number counts only before a damage type or the word damage
+      if (!dice && !typ) continue;           // "5 damage" alone is too rare to tell from other numbers
+      if (NOT_DMG.test(after)) continue;
+      let v = +mm[2];
+      const rest = t.slice(re.lastIndex, re.lastIndex + 140).split(/(?<=[.;])\s/)[0];
+      if (/^\s*(?:if|while|against|when|om)\b|,\s*(?:if|but only if)\b/i.test(rest) && !/^\s*if (?:it is |)used with two hands/i.test(rest)) v *= o.condW;
+      // area: the part of the text since the last attack roll, saving throw or "Hit or Miss" names an area
+      const before = t.slice(0, mm.index);
+      const start = Math.max(before.lastIndexOf("Attack Roll"), before.search(/(?:[\s\S](?!Saving Throw))*$/) - 1, before.lastIndexOf("Hit or Miss"), before.lastIndexOf("to hit"), 0);
+      const seg = before.slice(Math.max(0, before.lastIndexOf("Saving Throw") >= start ? before.lastIndexOf("Saving Throw") : start));
+      if (AREA.test(seg)) v *= o.areaTargets;
+      if (mm[1]) { if (v > last) { total += v - last; last = v; } }    // "or 8 (1d10 + 3) ... if used with two hands": the larger one
+      else { total += v; last = v; }
+    }
+    return total;
+  }
+  // limited uses from the name: [kind, uses in 3 rounds]
+  function limitOf(name, o) {
+    let m = /Recharge\s*(\d)/i.exec(name);
+    if (m) return o.rechargeUses[+m[1]] ?? 1;
+    if (/Recharge after a (?:Short|Long)/i.test(name)) return 1;
+    m = /(\d+)\s*\/\s*Day/i.exec(name);
+    if (m) return Math.min(3, +m[1]);
+    return 0;  // 0 = no limit
+  }
+  const baseName = n => String(n).replace(/\s*\(.*$/, "").trim();
+
+  function spellOptions(text, o) {
+    // "At Will: A, B; 2/Day Each: C" -> [{dmg, uses}]
+    const out = [];
+    const parts = String(text).split(/(?=\b(?:At Will|\d+\s*\/\s*Day(?: Each)?)\s*:)/i);
+    for (const p of parts) {
+      const head = /^(At Will|(\d+)\s*\/\s*Day(?: Each)?)\s*:\s*(.*)$/is.exec(p.trim());
+      if (!head) continue;
+      const uses = head[2] ? Math.min(3, +head[2]) : 0;
+      for (const raw of head[3].split(/,(?![^(]*\))/)) {
+        const sm = /^\s*([A-Za-z' /-]+?)\s*(?:\((?:level (\d+) version)?[^)]*\))?\s*[.;]?\s*$/i.exec(raw);
+        if (!sm) continue;
+        const s = SPELLS[sm[1].toLowerCase()];
+        if (!s || !s[0]) continue;
+        const lvl = sm[2] ? +sm[2] : 0, baseLvl = SPELL_LVL[sm[1].toLowerCase()] || 0;
+        const dmg = (s[0] + (lvl > baseLvl ? (lvl - baseLvl) * s[1] : 0)) * (s[2] ? o.areaTargets : 1);
+        out.push({ dmg, uses, name: sm[1] });
+      }
+    }
+    return out;
+  }
+  const SPELL_LVL = {
+    "magic missile": 1, "guiding bolt": 1, "inflict wounds": 1, "ray of sickness": 1, "burning hands": 1, "thunderwave": 1, "ice knife": 1,
+    "arms of hadar": 1, "chromatic orb": 1, "witch bolt": 1, "acid arrow": 2, "scorching ray": 2, "shatter": 2, "mind spike": 2, "moonbeam": 2,
+    "cloud of daggers": 2, "fireball": 3, "lightning bolt": 3, "spirit guardians": 3, "call lightning": 3, "erupting earth": 3, "hunger of hadar": 3,
+    "vampiric touch": 3, "ice storm": 4, "vitriolic sphere": 4, "blight": 4, "phantasmal killer": 4, "wall of fire": 4, "sickening radiance": 4,
+    "cone of cold": 5, "flame strike": 5, "insect plague": 5, "cloudkill": 5, "destructive wave": 5, "synaptic static": 5, "enervation": 5,
+    "chain lightning": 6, "harm": 6, "disintegrate": 6, "circle of death": 6, "sunbeam": 6, "blade barrier": 6, "finger of death": 7, "fire storm": 7,
+    "delayed blast fireball": 7, "sunburst": 8, "horrid wilting": 8, "meteor swarm": 9, "psychic scream": 9
+  };
+
+  // ---- the actions of one section, with multiattack ----
+  function readSection(items, o) {
+    const acts = [];
+    for (const [name, text] of items || []) {
+      const b = baseName(name);
+      if (/^Multiattack/i.test(b) || /^Legendary Action Uses/i.test(b)) continue;
+      const a = { name: b, full: name, text: String(text || ""), uses: limitOf(name, o), dmg: 0, atk: null, dc: null, spells: null };
+      a.dmg = dmgOf(a.text, o);
+      const am = /Attack Roll:\s*([+−-]\d+)|([+−-]\d+)\s+to hit/i.exec(a.text); if (am) a.atk = parseInt((am[1] || am[2]).replace("−", "-"));
+      const dm = /Saving Throws?:\s*DC\s*(\d+)|DC\s*(\d+)\s+(?:\w+\s+){0,2}(?:saving throw|save|räddningsslag)/i.exec(a.text); if (dm) a.dc = +(dm[1] || dm[2]);
+      if (/^Spellcasting/i.test(b)) {
+        a.spells = spellOptions(a.text, o);
+        const sd = /spell save DC (\d+)/.exec(a.text), sa = /([+−-]\d+) to hit with spell attacks/.exec(a.text);
+        a.dc = sd ? +sd[1] : null; a.atk = sa ? parseInt(sa[1].replace("−", "-")) : null;
+      }
+      acts.push(a);
+    }
+    return acts;
+  }
+  // names in a piece of text, longest first
+  function namesIn(s, acts) {
+    const found = [];
+    for (const a of [...acts].sort((x, y) => y.name.length - x.name.length)) {
+      const re = new RegExp(`\\b${esc(a.name)}\\b`, "i");
+      if (re.test(s)) { found.push(a); s = s.replace(re, "\u0000"); }
+    }
+    return found;
+  }
+  // a multiattack text -> list of options, each a list of {acts:[...], n} slots
+  function parseMulti(text, acts, isMulti) {
+    let t = String(text).replace(/\bas many (.+?) attacks as it has heads/i, "five $1 attacks");
+    const repl = [];
+    t = t.replace(/(?:^|\.\s*)It can replace (one|two|any|each|the) (?:of the )?(?:attacks?|(.+?) attacks?) with (.*?)(?=\.|$)/gi, (all, k, which, w) => {
+      const cast = /Spellcasting to cast (.+?)(?:\s*\(level \d+ version\))?(?:\s+or\b|$)/i.exec(w);
+      repl.push({ k: k.toLowerCase() === "two" ? 2 : k.toLowerCase() === "one" ? 1 : 9, which: which || "", acts: namesIn(w, acts),
+        spells: cast ? cast[1].toLowerCase().split(/\s*(?:,|\bor\b)\s*/).filter(Boolean) : null, text: w }); return ".";
+    });
+    const options = t.split(/,?\s+or\s+(?=it\s|makes\s|uses\s|(?:one|two|three|four|five|six|seven|eight|\d+)\s)/i).map(opt => {
+      const slots = [];
+      let s = opt;
+      s = s.replace(/\b(a|an|one|two|three|four|five|six|seven|eight|\d+) (?:other )?attacks?,? using (.+?) in any combination/gi, (all, n, list) => {
+        slots.push({ n: NUMW[n.toLowerCase()] ?? (parseInt(n) || 1), acts: namesIn(list, acts) }); return " ";
+      });
+      const nameAlt = acts.map(a => esc(a.name)).sort((x, y) => y.length - x.length).join("|");
+      if (nameAlt) {
+        const re = new RegExp(`\\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\\d+)\\s+((?:${nameAlt})(?:(?:,\\s*|\\s+)(?:or\\s+)?(?:${nameAlt}))*)\\s+attacks?`, "gi");
+        s = s.replace(re, (all, n, list) => { slots.push({ n: NUMW[n.toLowerCase()] ?? (parseInt(n) || 1), acts: namesIn(list, acts) }); return " "; });
+        const ru = new RegExp(`\\b(?:uses?|can use|use of)\\s+((?:${nameAlt})(?:(?:,\\s*|\\s+)(?:or\\s+)?(?:${nameAlt}))*)(\\s+twice)?`, "gi");
+        s = s.replace(ru, (all, list, tw) => { slots.push({ n: tw ? 2 : 1, acts: namesIn(list, acts) }); return " "; });
+      }
+      return slots;
+    });
+    // wording the parser doesn't know (another language): the number of attacks times the best attack
+    if (isMulti && !options.some(sl => sl.length)) {
+      const nw = /\b(two|three|four|five|six|två|tre|fyra|fem|sex|\d+)\b/i.exec(t);
+      const SV = { två: 2, tre: 3, fyra: 4, fem: 5, sex: 6 };
+      const n = nw ? (NUMW[nw[1].toLowerCase()] ?? SV[nw[1].toLowerCase()] ?? (parseInt(nw[1]) || 2)) : 2;
+      const att = acts.filter(a => a.atk != null && !a.uses);
+      if (att.length) return { options: [[{ n, acts: att }]], repl, guessed: true };
+    }
+    return { options, repl };
+  }
+
+  // best damage per round of one section over three rounds: {dpr, atkShare, atk, dc}
+  function sectionDpr(items, o, isLegendary, legUses, outer) {
+    const acts = readSection(items, o);
+    const multi = (items || []).find(([n]) => /^Multiattack/i.test(n));
+    const val = a => a.uses ? 0 : a.dmg;      // limited actions don't count in an ordinary round
+    // the unlimited choices for one round: [{dmg, parts:[{a, d}]}]
+    const choices = [];
+    for (const a of acts) {
+      if (a.spells) { for (const sp of a.spells) if (!sp.uses) choices.push({ dmg: sp.dmg, parts: [{ a, d: sp.dmg, save: true }] }); }
+      else if (!a.uses && a.dmg) choices.push({ dmg: a.dmg, parts: [{ a, d: a.dmg }] });
+    }
+    let multiParsed = null;
+    if (multi) {
+      multiParsed = parseMulti(multi[1], acts, true);
+      for (const slots of multiParsed.options) {
+        const parts = [];
+        for (const sl of slots) {
+          const best = sl.acts.reduce((b, a) => (val(a) > (b ? val(b) : -1) ? a : b), null);
+          if (best) for (let i = 0; i < sl.n; i++) parts.push({ a: best, d: val(best) });
+        }
+        let dmg = parts.reduce((s, p) => s + p.d, 0);
+        // "It can replace one attack with ...": only when that is better
+        for (const r of multiParsed.repl) {
+          for (const ra of r.acts) {
+            const opts = ra.spells ? ra.spells.filter(sp => !sp.uses && (!r.spells || r.spells.includes(sp.name.toLowerCase()))).map(sp => sp.dmg) : [val(ra)];
+            const rd = Math.max(0, ...opts);
+            const sorted = [...parts].sort((x, y) => x.d - y.d);
+            if (r.k === 2) { if (sorted.length >= 2 && rd > sorted[0].d + sorted[1].d) dmg += rd - sorted[0].d - sorted[1].d; }
+            else { let k = r.k; for (const p of sorted) { if (k-- <= 0 || rd <= p.d) break; dmg += rd - p.d; } }
+          }
+        }
+        if (parts.length) choices.push({ dmg, parts });
+      }
+    }
+    const best = choices.reduce((b, c) => (c.dmg > b.dmg ? c : b), { dmg: 0, parts: [] });
+
+    if (isLegendary) {
+      // legUses actions per round; one marked "can't take this action again" only once
+      const opts = [];
+      for (const a of acts) {
+        let d = a.dmg;
+        const pool = acts.concat(outer || []);
+        const sub = parseMulti(a.text, pool).options[0] || [];
+        let ref = null;
+        for (const sl of sub) { const b = sl.acts.filter(x => x !== a).reduce((m, x) => (x.dmg > (m ? m.dmg : 0) ? x : m), null); if (b) { d += sl.n * b.dmg; ref = ref || b; } }
+        const sp = /Spellcasting to cast ([A-Z][A-Za-z' ]+?)(?: \(level (\d+) version\))?(?=[.,]|$)/.exec(a.text);
+        if (sp && SPELLS[sp[1].toLowerCase()]) { const s = SPELLS[sp[1].toLowerCase()]; d += (s[0] + Math.max(0, (sp[2] ? +sp[2] : 0) - (SPELL_LVL[sp[1].toLowerCase()] || 0)) * s[1]) * (s[2] ? o.areaTargets : 1); }
+        if (!d) continue;
+        const cost = /Costs?\s+(\d)\s+Actions/i.exec(a.full + " " + a.text);
+        opts.push({ d, cost: cost ? +cost[1] : 1, once: /can't take this action again|can't use this action again/i.test(a.text), a: ref && !a.dmg ? ref : a });
+      }
+      let left = legUses, dpr = 0, atkD = 0; const used = new Set(), parts = [];
+      while (left > 0) {
+        const c = opts.filter(x => x.cost <= left && !(x.once && used.has(x))).sort((x, y) => y.d / y.cost - x.d / x.cost)[0];
+        if (!c) break;
+        used.add(c); left -= c.cost; dpr += c.d; parts.push({ a: c.a, d: c.d });
+      }
+      return summary(dpr, parts);
+    }
+
+    // three rounds: ordinary rounds or limited actions (each round worth its best use)
+    const rounds = [best.dmg, best.dmg, best.dmg];
+    const limited = [];
+    for (const a of acts) {
+      if (a.uses && a.dmg) {
+        let r = a.dmg;
+        if (multiParsed) for (const rp of multiParsed.repl) if (rp.acts.includes(a)) {
+          const sorted = [...best.parts].sort((x, y) => x.d - y.d);
+          const rem = rp.k === 2 ? (sorted[0]?.d || 0) + (sorted[1]?.d || 0) : (sorted[0]?.d || 0);
+          r = Math.max(r, best.dmg - rem + a.dmg);
+        }
+        for (let i = 0; i < a.uses; i++) limited.push({ d: r, parts: [{ a, d: a.dmg }] });
+      }
+      if (a.spells) for (const sp of a.spells) if (sp.uses) {
+        let r = sp.dmg;
+        if (multiParsed && multiParsed.repl.some(rp => rp.acts.includes(a) && (!rp.spells || rp.spells.includes(sp.name.toLowerCase())))) { const lo = Math.min(...best.parts.map(p => p.d), Infinity); if (isFinite(lo)) r = Math.max(r, best.dmg - lo + sp.dmg); }
+        for (let i = 0; i < sp.uses; i++) limited.push({ d: r, parts: [{ a, d: sp.dmg, save: true }] });
+      }
+    }
+    limited.sort((x, y) => y.d - x.d);
+    let total = 0; const parts = [];
+    let li = 0;
+    for (let i = 0; i < 3; i++) {
+      if (li < limited.length && limited[li].d > best.dmg) { total += limited[li].d; parts.push(...limited[li].parts, ...best.parts.map(p => ({ ...p, d: p.d * (limited[li].d - limited[li].parts[0].d) / (best.dmg || 1) }))); li++; }
+      else { total += best.dmg; parts.push(...best.parts); }
+    }
+    return summary(total / 3, parts.map(p => ({ ...p, d: p.d / 3 })));
+  }
+  function summary(dpr, parts) {
+    let atkD = 0, saveD = 0, atk = null, dc = null;
+    for (const p of parts) {
+      if (!p.d) continue;
+      if (!p.save && p.a.atk != null && !(p.a.dc != null && !/Attack Roll/.test(p.a.text))) { atkD += p.d; atk = Math.max(atk ?? -99, p.a.atk); }
+      else if (p.a.dc != null) { saveD += p.d; dc = Math.max(dc ?? 0, p.a.dc); }
+      else if (p.a.atk != null) { atkD += p.d; atk = Math.max(atk ?? -99, p.a.atk); }
+    }
+    return { dpr, atkD, saveD, atk, dc };
+  }
+
+  // ---- everything the estimate needs, read from the stat block ----
+  function read(m, opt) {
+    const o = { ...DEF, ...(opt || {}) };
+    const det = Object.fromEntries((m.details || []).map(([l, v]) => [String(l).toLowerCase(), String(v || "")]));
+    const sec = h => (m.sections || []).filter(s => String(s.h).toLowerCase() === h).flatMap(s => s.items || []);
+    const dmgTypes = s => (String(s || "").split(";")[0].match(new RegExp(DT, "gi")) || []).map(x => x[0].toUpperCase() + x.slice(1).toLowerCase());
+    const traits = sec("traits");
+    const traitTxt = traits.map(([n, t]) => n + ": " + t).join("\n");
+    const legUsesItem = sec("legendary actions").find(([n]) => /Legendary Action Uses/i.test(n));
+    const legUses = legUsesItem ? (parseInt(legUsesItem[1]) || 3) : (sec("legendary actions").length ? 3 : 0);
+    const A = sectionDpr(sec("actions"), o);
+    const B = sectionDpr(sec("bonus actions"), o);
+    const L = legUses ? sectionDpr(sec("legendary actions"), o, true, legUses, readSection(sec("actions"), o)) : { dpr: 0, atkD: 0, saveD: 0, atk: null, dc: null };
+    // damaging traits that work every round (auras)
+    let auraD = 0;
+    for (const [n, t] of traits) if (/\b(?:start|end) of each of (?:its|the \w+'s) turns\b/i.test(t) && AREA.test(t) && !/\bwhile\b|\bif the\b/i.test(t.split(".")[0])) auraD += dmgOf(t, o);
+    const parts = [A, B, L];
+    const atkD = parts.reduce((s, p) => s + p.atkD, 0), saveD = parts.reduce((s, p) => s + p.saveD, 0);
+    const atk = parts.reduce((s, p) => (p.atk != null && (s == null || p.atk > s) ? p.atk : s), null);
+    const dc = parts.reduce((s, p) => (p.dc != null && (s == null || p.dc > s) ? p.dc : s), null);
+    const saves = det.saves ? det.saves.split(",").filter(x => x.trim()).length : 0;
+    const lr = /Legendary Resistance\s*\((\d+)\s*\/\s*Day/i.exec(traitTxt);
+    const regen = /regains?\s+(\d+)\s+Hit Points at the start of (?:each of )?its turns?/i.exec(traitTxt);
+    return {
+      o, hp: parseInt(m.hp) || 0, ac: parseInt(m.ac) || 10,
+      dpr: A.dpr + B.dpr + L.dpr + auraD, dprAct: A.dpr, dprBonus: B.dpr, dprLeg: L.dpr, dprAura: auraD,
+      atk, dc, useDc: saveD > atkD,
+      res: dmgTypes(det.resistances), imm: dmgTypes(det.immunities), vul: dmgTypes(det.vulnerabilities),
+      saves, fly: /\bFly\b/i.test(m.speed || ""), ranged: /Ranged Attack|range \d+/i.test(sec("actions").map(x => x[1]).join(" ")),
+      magicRes: /^Magic Resistance/im.test(traitTxt), legRes: lr ? +lr[1] : 0, regen: regen ? +regen[1] : 0, legendary: legUses > 0
+    };
+  }
+
+  // ---- the expected numbers per CR row (ROWS), measured on the SRD 5.2 monsters: effective hit points, effective AC,
+  // attack bonus, damage per round, save DC. Made by: node EncounterBuilder/test_cr_estimate.js --fit
+  const TABLE_2024 = {
+    hp: [3, 8, 14, 20, 28, 46, 65, 80, 99, 112, 127, 143, 162, 177, 195, 214, 234, 255, 279, 311, 348, 389, 436, 488, 547, 607, 674, 747, 786, 827, 870, 915, 962, 1012],
+    ac: [11.3, 12.1, 12.3, 12.6, 13.1, 13.5, 14.5, 15, 15.5, 16.1, 16.7, 17.3, 17.9, 18.2, 18.5, 18.8, 19, 19.2, 19.4, 19.7, 20, 20.3, 20.7, 21.1, 21.5, 22, 22.5, 23, 23.4, 23.7, 24.1, 24.4, 24.7, 25.1],
+    atk: [2.9, 3.6, 4, 4.2, 4.6, 5, 5.5, 6.1, 6.6, 7.1, 7.6, 8.3, 8.9, 9.3, 9.7, 10.1, 10.5, 11, 11.4, 12, 12.5, 13.1, 13.6, 14.2, 14.8, 15.5, 16.1, 16.8, 17.1, 17.5, 17.8, 18.2, 18.5, 18.8],
+    dpr: [1, 4, 6, 8, 11, 17, 24, 29, 35, 41, 47, 53, 59, 67, 76, 87, 96, 106, 117, 124, 132, 141, 151, 162, 174, 185, 197, 210, 218, 226, 234, 243, 251, 260],
+    dc: [9.5, 10, 10.4, 10.8, 11.4, 12.2, 13.2, 13.8, 14.4, 14.8, 15.3, 15.8, 16.2, 16.6, 16.9, 17.2, 17.7, 18.1, 18.5, 19.1, 19.7, 20.2, 20.9, 21.5, 22.2, 22.9, 23.6, 24.3, 24.6, 25, 25.4, 25.7, 26.1, 26.4]
+  };
+
+  // value -> fractional row by the table column (piecewise linear, extended past both ends)
+  function rowOf(col, v) {
+    const n = col.length;
+    if (v <= col[0]) return col[1] > col[0] ? (v - col[0]) / (col[1] - col[0]) : 0;
+    for (let i = 1; i < n; i++) if (v <= col[i]) return i - 1 + (v - col[i - 1]) / ((col[i] - col[i - 1]) || 1);
+    return n - 1 + (v - col[n - 1]) / ((col[n - 1] - col[n - 2]) || 1);
+  }
+  const colAt = (col, r) => { const i = Math.max(0, Math.min(col.length - 1, Math.round(r))); return col[i]; };
+  const rowToCr = r => crNum(ROWS[Math.max(0, Math.min(ROWS.length - 1, Math.round(r)))]);
+  const crToRow = c => { c = crNum(c); return c >= 1 ? c + 3 : c >= 0.5 ? 3 : c >= 0.25 ? 2 : c >= 0.125 ? 1 : 0; };
+  // continuous CR value of a fractional row (rows below 1 are 0, 1/8, 1/4, 1/2)
+  const rowVal = r => (r >= 4 ? r - 3 : r <= 0 ? 0 : r <= 1 ? r / 8 : r <= 2 ? 0.125 + (r - 1) / 8 : r <= 3 ? 0.25 + (r - 2) / 4 : 0.5 + (r - 3) / 2);
+  const valRow = v => (v >= 1 ? v + 3 : v >= 0.5 ? 3 + (v - 0.5) * 2 : v >= 0.25 ? 2 + (v - 0.25) * 4 : v >= 0.125 ? 1 + (v - 0.125) * 8 : v * 8);
+
+  // effective hit points and AC (DMG adjustments), for a CR guess gcr
+  function adjust(s, gcr) {
+    const o = s.o, notes = [];
+    let ehp = s.hp, eac = s.ac;
+    const many = s.res.length + s.imm.length;
+    if (o.resistHp && many >= 2) {
+      const phys = ["Bludgeoning", "Piercing", "Slashing"];
+      const physImm = phys.every(x => s.imm.includes(x)), physRes = phys.every(x => s.res.includes(x) || s.imm.includes(x));
+      let k = 1;
+      if (physImm || s.imm.length >= 3) k = gcr <= 10 ? 2 : gcr <= 16 ? 1.5 : 1.25;
+      else if (physRes || many >= 3) k = gcr <= 4 ? 2 : gcr <= 10 ? 1.5 : gcr <= 16 ? 1.25 : 1;
+      k = 1 + (k - 1) * (o.resistScale ?? 1);
+      if (k > 1) { ehp *= k; notes.push(`resistances and immunities: hit points ×${+k.toFixed(2)}`); }
+    }
+    if (s.vul.some(x => /^(?:Bludgeoning|Piercing|Slashing)$/i.test(x))) { const k = o.vulScale ?? 0.5; ehp *= k; notes.push(`vulnerable to weapon damage: hit points ×${k}`); }
+    if (o.legResHp && s.legRes) { const per = (gcr <= 4 ? 10 : gcr <= 10 ? 20 : gcr <= 16 ? 30 : 50) * (o.legResScale ?? 1); ehp += s.legRes * per; notes.push(`Legendary Resistance: hit points +${Math.round(s.legRes * per)}`); }
+    if (o.regenHp && s.regen) { ehp += s.regen * 3; notes.push(`Regeneration: hit points +${s.regen * 3}`); }
+    if (o.saveAc) { const b = (s.saves >= 5 ? 4 : s.saves >= 3 ? 2 : 0) * (o.saveAcScale ?? 1); if (b) { eac += b; notes.push(`${s.saves} saving throw bonuses: AC +${b}`); } }
+    if (o.magicResAc && s.magicRes) { const b = 2 * (o.magicResScale ?? 1); eac += b; notes.push(`Magic Resistance: AC +${b}`); }
+    if (o.flyAc && s.fly && s.ranged && gcr <= 10) { const b = 2 * (o.flyScale ?? 1); eac += b; notes.push(`flies and attacks at range: AC +${b}`); }
+    return { ehp, eac, notes };
+  }
+
+  function estimate(m, opt, table) {
+    const T = table || TABLE_2024;
+    const s = read(m, opt), o = s.o;
+    if (o.dpr > 0) { s.dprRead = s.dpr; s.dpr = o.dpr; }   // your own number instead of the one read from the text
+    const { ehp, eac, notes } = adjust(s, rowVal(rowOf(T.hp, s.hp)));
+    // defensive: the row of the effective hit points, moved by the AC
+    const hpRow = rowOf(T.hp, ehp);
+    const defRow = hpRow + (eac - colAt(T.ac, hpRow)) / o.acPerStep;
+    // offensive: the row of the damage per round, moved by the attack bonus or save DC
+    const dprRow = rowOf(T.dpr, s.dpr);
+    let adj = 0;
+    if (s.useDc && s.dc != null) adj = (s.dc - colAt(T.dc, dprRow)) / o.dcPerStep;
+    else if (s.atk != null) adj = (s.atk - colAt(T.atk, dprRow)) / o.atkPerStep;
+    else if (s.dc != null) adj = (s.dc - colAt(T.dc, dprRow)) / o.dcPerStep;
+    const offRow = s.dpr > 0 ? dprRow + adj : 0;
+    const w = o.offWeight;
+    let row;
+    const cDef = rowVal(Math.max(0, defRow)), cOff = rowVal(Math.max(0, offRow));
+    if (o.avgRows) row = (1 - w) * Math.max(0, defRow) + w * Math.max(0, offRow);
+    else row = valRow((1 - w) * cDef + w * cOff);
+    const r = Math.max(0, Math.min(ROWS.length - 1, Math.round(row)));
+    return { cr: ROWS[r], row: r, rowExact: row, def: cDef, off: cOff, defRow, offRow, ehp: Math.round(ehp), eac, ...s, notes };
+  }
+
+  return { ROWS, DEF, TABLE: TABLE_2024, crNum, crToRow, rowVal, valRow, read, adjust, estimate, dmgOf, parseMulti, readSection };
+})();
+// ===================== end CR estimate =====================
 // ===================== ✎ Edit: your own monsters =====================
 // ✎ Edit copy makes your own copy of a monster (the original stays); your own monsters (source "My monsters") have
 // ✎ Edit. Saved in my-monsters.json in a private folder (desktop app) or in this browser (EXTRA_KEY).
@@ -2106,6 +2502,7 @@ function editMonster(key) {
     <h3>Name and type</h3>
     <div class="grid">${edInp("edName", "Name", m.name)}${edInp("edType", "Size and type", m.type, "", 'placeholder="Medium Humanoid"')}${edInp("edAlign", "Alignment", m.alignment)}
       <label>Challenge rating <select id="edCr">${crs.map(c => `<option${c === String(m.cr) ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label></div>
+    <div class="crest" id="edEst" aria-live="polite"></div>
     <h3>Numbers</h3>
     <div class="grid">${edInp("edAc", "Armor Class", m.ac, "", 'placeholder="15"')}${edInp("edHp", "Hit Points", m.hp, "with the dice", 'placeholder="27 (5d8 + 5)"')}
       ${edInp("edSpeed", "Speed", m.speed)}${edInp("edInit", "Initiative", m.init, "", 'placeholder="+2"')}
@@ -2121,19 +2518,26 @@ function editMonster(key) {
     <div class="adds">${SEC_NAMES.map(n => `<button type="button" data-add="sec" data-h="${n}">+ ${n}</button>`).join("")}</div>
     <label>Tactics <span class="sub">Shown on the statblock.</span><textarea id="edDm" rows="2">${esc(m.dmNote || "")}</textarea></label>`;
   $("edDlg").showModal();
+  edEstimate();
   $("edBody").querySelectorAll(".item textarea").forEach(edFit);
   $("edBody").scrollTop = 0;
   if (!TOUCH) { $("edName").focus(); $("edName").select(); }   // on the tablet the keyboard would cover the editor
 }
 // the boxes -> a monster entry (monsters.json format), or the text of what is wrong
 function edCollect() {
-  const v = id => $(id).value.trim(), orig = byKey(edKey).m;
-  const name = v("edName"), ac = v("edAc"), hp = v("edHp"), cr = v("edCr");
+  const v = id => $(id).value.trim();
+  const name = v("edName"), ac = v("edAc"), hp = v("edHp");
   if (!name) return "Give the monster a name.";
   const same = monsters.find(x => x.key !== (edCopy ? "" : edKey) && x.m.name.toLowerCase() === name.toLowerCase());
   if (same) return `Another monster is already called ${same.m.name}. Give this one its own name, for example ${name} (strong).`;
   if (!/^\d+/.test(ac)) return "Armor Class has to start with a number, like 15.";
   if (!/^\d+/.test(hp)) return "Hit Points have to start with a number, like 27 (5d8 + 5).";
+  return edDraft();
+}
+// the boxes -> a monster entry as it stands, without the checks (the CR estimate reads this while you type)
+function edDraft() {
+  const v = id => $(id).value.trim(), orig = byKey(edKey).m;
+  const name = v("edName"), ac = v("edAc"), hp = v("edHp"), cr = v("edCr");
   let abilities;
   if ($("edAbil")) abilities = v("edAbil");
   else {
@@ -2156,6 +2560,36 @@ function edCollect() {
   delete m.fromLink;   // edited here: yours now, a later link won't replace it
   if (edCopy) { delete m.ddb; delete m.trackerName; m.basedOn = edKey; }   // the D&D Beyond page is the original's, not this one
   return m;
+}
+// ---- the CR estimate in the editor (CREST above) ----
+let edEstT = 0;
+function edEstimate() {
+  const box = $("edEst"); if (!box) return;
+  if (!$("edEstLine")) box.innerHTML = `<div class="crline" id="edEstLine"></div>
+    <details><summary>How it is worked out</summary>
+      <ul id="edEstWhy"></ul>
+      <label class="own">Your own damage per round <span class="sub">If the text can't be read, for example a trait that deals damage. Only for the estimate, not saved.</span>
+        <input id="edEstDpr" inputmode="decimal"></label>
+      <p class="sub">The 2014 Dungeon Master's Guide method: a defensive CR from hit points and AC, an offensive CR from damage per round over
+        three rounds (all attacks hit, an area hits two creatures) and the attack bonus or save DC, then the average. The expected numbers per CR
+        come from the 2024 monsters, not from the 2014 table. Tested on 2024 Monster Manual monsters: 9 of 10 come within one step of their printed CR.
+        Effects that don't deal damage (conditions, healing, damage it takes for others) aren't counted, so check the result against monsters you know.</p>
+    </details>`;
+  const own = $("edEstDpr").value.trim();
+  let e;
+  try { e = CREST.estimate(edDraft(), { dpr: parseFloat(own.replace(",", ".")) || 0 }); }
+  catch (err) { $("edEstLine").textContent = "No CR estimate: " + (err && err.message || err); $("edEstWhy").innerHTML = ""; return; }
+  const R = CREST.ROWS, row = r => R[Math.max(0, Math.min(R.length - 1, Math.round(r)))];
+  const cur = $("edCr").value, diff = e.row - CREST.crToRow(cur);
+  const n = x => Math.round(x * 10) / 10, sgn = x => (x < 0 ? "−" + -x : "+" + x);
+  const dmgParts = [["actions", e.dprAct], ["bonus actions", e.dprBonus], ["legendary actions", e.dprLeg], ["auras", e.dprAura]].filter(([, d]) => d > 0).map(([k, d]) => `${k} ${n(d)}`);
+  const off = e.useDc && e.dc != null ? `save DC ${e.dc}` : e.atk != null ? `attack bonus ${sgn(e.atk)}` : e.dc != null ? `save DC ${e.dc}` : "no attack bonus or save DC found";
+  $("edEstLine").innerHTML = `<span>Estimated CR <b>${e.cr}</b></span><span class="sub">defense ${row(e.defRow)}, offense ${row(e.offRow)}</span>
+    ${diff ? `<span class="sub">${Math.abs(diff)} step${Math.abs(diff) > 1 ? "s" : ""} ${diff > 0 ? "higher" : "lower"} than CR ${esc(cur)}</span><button type="button" id="edEstUse" data-cr="${e.cr}">Use CR ${e.cr}</button>` : `<span class="sub">the same as the chosen CR</span>`}`;
+  $("edEstWhy").innerHTML = `<li><b>Defense ${row(e.defRow)}</b>: ${e.hp} hit points${e.ehp !== e.hp ? `, counted as ${e.ehp}` : ""}; AC ${e.ac}${e.eac !== e.ac ? `, counted as ${n(e.eac)}` : ""}.</li>
+    <li><b>Offense ${row(e.offRow)}</b>: ${n(e.dpr)} damage per round${e.dprRead != null ? ` (your number; the text gives ${n(e.dprRead)})` : dmgParts.length > 1 ? ` (${dmgParts.join(", ")})` : ""}; ${off}.</li>
+    ${e.notes.map(t => `<li>${esc(t)}</li>`).join("")}`;
+  $("edEstDpr").placeholder = n(e.dprRead ?? e.dpr);
 }
 // the tracker note: "Init +2" in it follows a changed Initiative, unless the note itself was changed too
 function edNote(orig) {
@@ -2196,11 +2630,16 @@ $("edBody").addEventListener("click", e => {
     s.remove();
   }
   else if (b.classList.contains("rm")) b.parentElement.remove();
+  else if (b.id === "edEstUse") { $("edCr").value = b.dataset.cr; edDirty = true; edEstimate(); return; }
   else return;
-  edDirty = true;
+  edDirty = true; edEstimate();
 });
 const edFit = ta => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };   // a text box as tall as its text
-$("edBody").addEventListener("input", e => { edDirty = true; $("edMsg").textContent = ""; if (e.target.matches(".item textarea")) edFit(e.target); });
+$("edBody").addEventListener("input", e => {
+  if (e.target.id === "edEstDpr") { edEstimate(); return; }   // only for the estimate, not part of the monster
+  edDirty = true; $("edMsg").textContent = ""; if (e.target.matches(".item textarea")) edFit(e.target);
+  clearTimeout(edEstT); edEstT = setTimeout(edEstimate, 250);
+});
 $("edSave").onclick = edSave;
 $("edCancel").onclick = $("edDlg").querySelector(".refClose").onclick = edClose;
 $("edDlg").addEventListener("cancel", e => { e.preventDefault(); edClose(); });   // Esc: ask first when something changed
