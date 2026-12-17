@@ -19,7 +19,9 @@ a = Analysis(
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=['tkinter', 'unittest', 'pydoc_data'],
+    # lxml and Pillow: openpyxl uses them only if installed (faster XML, pictures); the tracker template has no
+    # pictures, so they would only add about 10 MB. Excluded so the exe is the same whatever _buildenv holds.
+    excludes=['tkinter', 'unittest', 'pydoc_data', 'lxml', 'PIL'],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
